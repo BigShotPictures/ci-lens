@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="290" viewBox="0 0 1200 290" role="img" aria-labelledby="title desc">
+  <title id="title">The six CI Lens phases</title>
+  <desc id="desc">Facts ledger, signal audit, grill, proposal, implement, prove. You settle each decision in the grill, and you approve the proposal before any repo change.</desc>
+
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.1" fill="#DCDCE0"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="290" rx="24" fill="#FFFFFF"/>
+  <rect width="1200" height="290" rx="24" fill="url(#dots)"/>
+  <rect x="0.5" y="0.5" width="1199" height="289" rx="23.5" fill="none" stroke="#E6E6E8"/>
+
+  <g id="edges" fill="none" stroke="#CFCFD3" stroke-width="1.5">
+    <path d="M215 180 H235 M402 180 H422 M589 180 H609 M963 180 H983"/>
+    <path d="M776 180 H796" stroke="#0B0B0C"/>
+    <path d="M786 98 V180" stroke="#0B0B0C" stroke-dasharray="4 4"/>
+  </g>
+  <g fill="#A6A6AC">
+    <circle cx="235" cy="180" r="3"/><circle cx="422" cy="180" r="3"/><circle cx="609" cy="180" r="3"/><circle cx="983" cy="180" r="3"/>
+  </g>
+  <circle cx="796" cy="180" r="3" fill="#0B0B0C"/>
+
+  <g id="gate">
+    <rect x="711" y="58" width="150" height="40" rx="20" fill="#0B0B0C"/>
+    <text x="786" y="84" class="sans" font-size="18" font-weight="700" fill="#FFFFFF" text-anchor="middle">you approve</text>
+  </g>
+
+  <g id="cards" class="sans">
+    <g transform="translate(48 110)">
+      <rect width="167" height="140" rx="12" fill="#FFFFFF" stroke="#E6E6E8"/>
+      <text x="16" y="32" class="mono" font-size="16" fill="#8A8A90">01</text>
+      <text x="16" y="66" font-size="22" font-weight="700" fill="#0B0B0C">Facts ledger</text>
+      <text x="16" y="96" font-size="18" fill="#5E5E64">today's CI,</text>
+      <text x="16" y="120" font-size="18" fill="#5E5E64">with evidence</text>
+    </g>
+    <g transform="translate(235 110)">
+      <rect width="167" height="140" rx="12" fill="#FFFFFF" stroke="#E6E6E8"/>
+      <text x="16" y="32" class="mono" font-size="16" fill="#8A8A90">02</text>
+      <text x="16" y="66" font-size="22" font-weight="700" fill="#0B0B0C">Signal audit</text>
+      <text x="16" y="96" font-size="18" fill="#5E5E64">strong, weak,</text>
+      <text x="16" y="120" font-size="18" fill="#5E5E64">or missing</text>
+    </g>
+    <g transform="translate(422 110)">
+      <rect width="167" height="140" rx="12" fill="#FFFFFF" stroke="#E6E6E8"/>
+      <text x="16" y="32" class="mono" font-size="16" fill="#8A8A90">03</text>
+      <text x="16" y="66" font-size="22" font-weight="700" fill="#0B0B0C">Grill</text>
+      <text x="16" y="96" font-size="18" fill="#5E5E64">you settle</text>
+      <text x="16" y="120" font-size="18" fill="#5E5E64">each decision</text>
+    </g>
+    <g transform="translate(609 110)">
+      <rect x="0.75" y="0.75" width="165.5" height="138.5" rx="12" fill="#EEF2FD" stroke="#1F4FE0" stroke-width="1.5"/>
+      <text x="16" y="32" class="mono" font-size="16" fill="#1F4FE0">04</text>
+      <text x="16" y="66" font-size="22" font-weight="700" fill="#0B0B0C">Proposal</text>
+      <text x="16" y="96" font-size="18" fill="#5E5E64">Today vs</text>
+      <text x="16" y="120" font-size="18" fill="#5E5E64">Proposed</text>
+    </g>
+    <g transform="translate(796 110)">
+      <rect width="167" height="140" rx="12" fill="#FFFFFF" stroke="#E6E6E8"/>
+      <text x="16" y="32" class="mono" font-size="16" fill="#8A8A90">05</text>
+      <text x="16" y="66" font-size="22" font-weight="700" fill="#0B0B0C">Implement</text>
+      <text x="16" y="96" font-size="18" fill="#5E5E64">one command</text>
+      <text x="16" y="120" font-size="18" fill="#5E5E64">per gate</text>
+    </g>
+    <g transform="translate(983 110)">
+      <rect x="0.75" y="0.75" width="165.5" height="138.5" rx="12" fill="#EEF9F2" stroke="#1E9E5A" stroke-width="1.5"/>
+      <text x="16" y="32" class="mono" font-size="16" fill="#1E9E5A">06</text>
+      <text x="16" y="66" font-size="22" font-weight="700" fill="#0B0B0C">Prove</text>
+      <text x="16" y="96" font-size="18" fill="#5E5E64">plant a bug,</text>
+      <text x="16" y="120" font-size="18" fill="#5E5E64">watch it fail</text>
+    </g>
+  </g>
+</svg>

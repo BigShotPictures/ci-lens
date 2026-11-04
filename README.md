@@ -41,10 +41,7 @@ The agent changes host settings (rulesets, default branch, environments) only af
 
 ```bash
 npx skills add BigShotPictures/ci-lens
-npx skills add mattpocock/skills --skill grilling
 ```
-
-Phase 3 runs the `grilling` skill, so install it too.
 
 You also need:
 
@@ -69,6 +66,7 @@ references/
   research.md         research prompt, one per technology
   signals.md          the signal classes the audit checks
   design-tree.md      the decisions the grill walks through
+  grilling.md         how the grill asks its questions
   ci-design.md        the rules for the CI it builds
   template.md         how to fill the CI Lens page
 template/
@@ -79,3 +77,10 @@ template/
 
 - Built for GitHub. Rulesets, branch protection, and run history come from `gh`.
 - The CI Lens page loads the Geist font from Google Fonts. Offline, it uses system fonts.
+
+## Credits
+
+- [`grilling`](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) by [Matt Pocock](https://github.com/mattpocock). Phase 3 follows it, copied into [`references/grilling.md`](references/grilling.md).
+- [`pr-lens`](https://github.com/coldteadotai/pr-lens/blob/main/packages/agent-skill/SKILL.md) by [Coldtea AI](https://github.com/coldteadotai). The CI Lens page takes its idea from it.
+
+Details and licenses are in [CREDITS.md](CREDITS.md).

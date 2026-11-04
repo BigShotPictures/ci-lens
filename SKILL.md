@@ -38,7 +38,7 @@ Done when every signal class has a verdict, with evidence from the ledger.
 
 ## 3. Grill
 
-Run the `grilling` skill on the design tree in [`references/design-tree.md`](references/design-tree.md), seeded with the ledger and the audit. Finding facts is your job, and making decisions is the user's job. Each round, ask the whole frontier and give a recommended answer for each question.
+Grill the user with [`references/grilling.md`](references/grilling.md) on the design tree in [`references/design-tree.md`](references/design-tree.md), seeded with the ledger and the audit. Finding facts is your job, and making decisions is the user's job. Each round, ask the whole frontier and give a recommended answer for each question.
 
 The proposal holds only settled decisions. Anything you would write as "TBD", "open question", or "follow-up" is a question for the next round.
 

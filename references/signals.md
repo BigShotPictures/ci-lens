@@ -1,6 +1,6 @@
 # Signal catalog
 
-Every class below gets a verdict in the signal audit: strong, weak, missing, or n/a. A kept signal names the defect it catches. Tool names are leads, not answers: confirm each one is current and maintained before you recommend it.
+Every class below gets a verdict in the signal audit: strong, weak, missing, or n/a. A kept signal names the defect it catches. Tool names are leads, not the full list: research finds every current contender, and confirms each one is maintained before you offer it.
 
 ## Strictness bar
 
@@ -18,12 +18,13 @@ A signal is strong only when it fails on the first defect:
 
 | Signal | Catches | Leads |
 |---|---|---|
-| Format | noisy diffs, review churn | Biome, Prettier, Ruff format, `cargo fmt`, gofumpt |
-| Lint | bug patterns, unsafe APIs, misuse of framework rules | Biome, ESLint flat config, oxlint, Ruff, clippy `-D warnings`, golangci-lint |
+| Format | noisy diffs, review churn | Prettier, Biome, oxfmt, Ruff format, `cargo fmt`, gofumpt |
+| Lint | bug patterns, unsafe APIs | ESLint flat config, oxlint, Biome, Ruff, clippy `-D warnings`, golangci-lint |
+| Framework checks | misuse of the framework that generic lint misses: hooks and effects, server/client boundaries, framework config | React Doctor (React, Next.js), `eslint-plugin-react-hooks`, Django `manage.py check --deploy`, `svelte-check`, `astro check`, `vue-tsc` |
 | Types | type errors that tests miss | `tsc --noEmit` strict, mypy/pyright strict, `cargo check` |
 | Build | code that compiles in dev but not in production mode | the production build command, warnings as errors |
-| Dead code | unused files, exports, and dependencies that hide real changes | Knip, deptry, cargo-machete, `go vet` unused |
-| Generated artifacts | stale codegen, ORM types, or API clients | regenerate, then `git diff --exit-code` |
+| Dead code | unused files, exports, and dependencies that hide real changes | Fallow, Knip, deptry, cargo-machete, `staticcheck` (U1000), `deadcode` (golang.org/x/tools/cmd/deadcode) |
+| Generated artifacts | stale codegen, ORM types, or API clients | regenerate, then `git status --porcelain -- <generated paths>` must print nothing (`git diff --exit-code` misses new untracked files and fails on unrelated local changes) |
 
 ## Tests: every kind the codebase exposes
 
@@ -49,7 +50,7 @@ Coverage floors reward test count, not test value. Treat coverage as a grill que
 | Secret scan | leaked credentials in the diff or history | gitleaks |
 | Dependency vulns | known CVEs in every lockfile, not only one | pnpm/npm audit, pip-audit, cargo-audit/deny, govulncheck |
 | SAST | injection and unsafe data flow | CodeQL, Semgrep |
-| Workflow security | script injection, excess permissions, unpinned actions | zizmor, actionlint (includes shellcheck) |
+| Workflow security | script injection, excess permissions, unpinned actions | zizmor, actionlint (runs shellcheck only when `shellcheck` is on PATH; the official actionlint Docker image bundles it, otherwise install shellcheck as a separate prerequisite) |
 | Action pinning | a moved tag that runs new code in CI | every `uses:` pinned by commit SHA |
 | Tool pinning | unverified tools fetched with `curl` | lockfiles, or images pinned by digest |
 | Container images | vulnerable base images, unpinned images | Trivy, digest pins |

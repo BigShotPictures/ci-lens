@@ -165,6 +165,8 @@
   #pfoot { display: flex; gap: 8px; padding: 16px 24px 24px; border-top: 1px solid var(--line2); }
   #pfoot:empty { display: none; }
   #pfoot a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 500; text-decoration: none; }
+  #banner { position: fixed; z-index: 5; top: 0; left: 0; right: 0; max-height: 40vh; overflow: auto; padding: 10px 40px; background: var(--rem-t); color: var(--rem-ink); border-bottom: 1px solid var(--rem); font-size: 13px; line-height: 19px; }
+  #banner ul { margin: 4px 0 0; padding-left: 18px; }
 
   @media (max-width: 1240px) {
     #toggle { right: auto; left: 40px; top: auto; bottom: 92px; }
@@ -232,24 +234,26 @@
   <div id="pbody"></div>
   <div id="pfoot"></div>
 </aside>
+<div id="banner" role="alert" hidden></div>
 
-<!-- ci-lens:data:start — replace this whole script with the repo's data. Shape: references/template.md -->
+<!-- Replace the script between the markers with the repo's data. Shape and rules: references/template.md -->
+<!-- ci-lens:data:start -->
 <script>
 const DATA = {
   meta: {
-    title: 'CI Lens — EarShot PR gate',
-    crumb: 'ScalableDubbingMachine · quality-gates.yml',
+    title: 'CI Lens — storefront PR gate',
+    crumb: 'acme/storefront · ci.yml',
     headline: 'Require the gate.<br>Group jobs by what they share.',
-    lede: 'Follows <a href="https://github.com/BigShotPictures/ScalableDubbingMachine/pull/135">PR #135</a> · base <code>main@5fc605d</code>. Today is measured in run <a href="https://github.com/BigShotPictures/ScalableDubbingMachine/actions/runs/41808312686">41808312686</a>. Proposed is not built yet.',
-    today: { label: 'Today', sub: 'main@5fc605d' },
+    lede: 'Follows <a href="https://github.com/acme/storefront/pull/212">PR #212</a> · base <code>main@3f9a1c2</code>. Today is measured in run <a href="https://github.com/acme/storefront/actions/runs/9120457731">9120457731</a>. Proposed is not built yet.',
+    today: { label: 'Today', sub: 'main@3f9a1c2' },
     proposed: { label: 'Proposed', sub: 'target' },
-    source: 'https://github.com/BigShotPictures/ScalableDubbingMachine/blob/5fc605d/.github/workflows/quality-gates.yml',
-    sourceLabel: 'quality-gates.yml',
+    source: 'https://github.com/acme/storefront/blob/3f9a1c2/.github/workflows/ci.yml',
+    sourceLabel: 'ci.yml',
     select: 'gates',
   },
   columns: [
     { id: 'trigger', w: 160, h: 56, label: 'Trigger' },
-    { id: 'jobs', w: 250, h: 60, label: { today: 'Jobs · parallel, no needs', proposed: 'Jobs · parallel on Blacksmith 4 vCPU' } },
+    { id: 'jobs', w: 250, h: 60, label: 'Jobs · parallel, no needs' },
     { id: 'gate', w: 170, h: 84, label: 'Gate' },
     { id: 'rules', w: 180, h: 84, label: { today: 'Required check', proposed: 'Rulesets' } },
     { id: 'merge', w: 180, h: 84, label: 'Merge' },
@@ -258,121 +262,124 @@ const DATA = {
     today: {
       nodes: [
         { id: 'trigger', col: 'trigger', kind: 'trigger', name: 'pull_request' },
-        { id: 'secrets', col: 'jobs', name: 'secrets', does: 'gitleaks · full history' },
-        { id: 'cilint', col: 'jobs', name: 'ci-lint', does: 'actionlint · zizmor' },
-        { id: 'contracts', col: 'jobs', name: 'deploy-contracts', does: 'deploy script unit tests' },
-        { id: 'deps', col: 'jobs', name: 'dependencies', does: 'uv lock · pip-audit · pnpm audit' },
-        { id: 'migr', col: 'jobs', name: 'migrations', does: 'destructive-op guard only' },
-        { id: 'py', col: 'jobs', name: 'python-tests', does: 'pg + redis · test-api · test-audio' },
-        { id: 'web', col: 'jobs', name: 'web', does: 'vitest · tsc · next build, in a row' },
-        { id: 'gates', col: 'gate', kind: 'gate', name: 'gates', does: 'all 7 must be success' },
+        { id: 'lint', col: 'jobs', name: 'lint', does: 'eslint · actionlint' },
+        { id: 'deps', col: 'jobs', name: 'dependencies', does: 'lockfiles · CVE audit' },
+        { id: 'migrations', col: 'jobs', name: 'migrations', does: 'guard only, no database' },
+        { id: 'api', col: 'jobs', name: 'api-tests', does: 'pytest · pg + redis' },
+        { id: 'web', col: 'jobs', name: 'web', does: 'vitest · tsc · next build' },
+        { id: 'e2e', col: 'jobs', name: 'e2e', does: 'playwright · e2e.yml' },
+        { id: 'gates', col: 'gate', kind: 'gate', name: 'gates', does: 'all 6 must be success' },
         { id: 'protect', col: 'rules', kind: 'gap', name: 'required?', tag: 'NOT SET', does: 'no ruleset, no protection' },
-        { id: 'merge', col: 'merge', name: 'merge', does: 'into main or dev → deploy' },
+        { id: 'merge', col: 'merge', name: 'merge', does: 'merge to main → deploy' },
       ],
       edges: [
-        ...['secrets', 'cilint', 'contracts', 'deps', 'migr', 'py', 'web'].flatMap(j => [['trigger', j], [j, 'gates']]),
+        ...['lint', 'deps', 'migrations', 'api', 'web', 'e2e'].flatMap(j => [['trigger', j], [j, 'gates']]),
         ['gates', 'protect'], ['protect', 'merge'],
       ],
       steps: [
-        { t: 'A pull request starts 7 jobs at once. No job waits for another.', n: ['trigger', 'secrets', 'cilint', 'contracts', 'deps', 'migr', 'py', 'web'] },
-        { t: 'web is the slowest job: vitest, tsc and next build run in a row, 153s.', n: ['web'] },
-        { t: 'python-tests spends 42s installing ffmpeg with apt-get.', n: ['py'] },
-        { t: 'gates waits for all 7 and fails on anything that is not success.', n: ['secrets', 'cilint', 'contracts', 'deps', 'migr', 'py', 'web', 'gates'] },
+        { t: 'A pull request starts 6 jobs at once. No job waits for another.', n: ['trigger', 'lint', 'deps', 'migrations', 'api', 'web', 'e2e'] },
+        { t: 'web is the slowest job: vitest, tsc and next build run in a row, 171s.', n: ['web'] },
+        { t: 'api-tests spends 42s installing ffmpeg with apt-get.', n: ['api'] },
+        { t: 'e2e runs a reusable workflow from e2e.yml. It has no green run to time yet.', n: ['e2e'] },
+        { t: 'gates waits for all 6 and fails on anything that is not success.', n: ['lint', 'deps', 'migrations', 'api', 'web', 'e2e', 'gates'] },
         { t: 'Nothing requires gates. A red PR can still merge and deploy.', n: ['gates', 'protect', 'merge'] },
       ],
     },
     proposed: {
       nodes: [
         { id: 'trigger', col: 'trigger', kind: 'trigger', name: 'pull_request' },
-        { id: 'static', col: 'jobs', change: 'new', name: 'static', does: 'gitleaks · actionlint · zizmor · ruff' },
-        { id: 'deps', col: 'jobs', change: 'changed', name: 'dependencies', does: 'uv lock · pip-audit ×2 · pnpm audit' },
-        { id: 'migr', col: 'jobs', change: 'changed', name: 'migrations', does: 'own Postgres · upgrade · check' },
-        { id: 'py', col: 'jobs', change: 'changed', name: 'python-tests', does: 'pg + redis · cached ffmpeg' },
-        { id: 'webtest', col: 'jobs', change: 'new', name: 'web-test', does: 'vitest' },
-        { id: 'webbuild', col: 'jobs', change: 'new', name: 'web-build', does: 'oxlint · tsc · next build' },
-        { id: 'gates', col: 'gate', kind: 'gate', change: 'changed', name: 'gates', does: 'main ← dev rule · all 6 pass' },
+        { id: 'static', col: 'jobs', change: 'new', name: 'static', does: 'eslint · ruff · actionlint' },
+        { id: 'deps', col: 'jobs', change: 'changed', name: 'dependencies', does: 'lockfiles · audit ×2' },
+        { id: 'migrations', col: 'jobs', change: 'changed', name: 'migrations', does: 'empty Postgres · upgrade' },
+        { id: 'api', col: 'jobs', change: 'changed', name: 'api-tests', does: 'pytest · cached ffmpeg' },
+        { id: 'webtest', col: 'jobs', change: 'new', name: 'web-test', does: 'vitest, own job' },
+        { id: 'webbuild', col: 'jobs', change: 'new', name: 'web-build', does: 'tsc · next build' },
+        { id: 'e2e', col: 'jobs', name: 'e2e', does: 'playwright · e2e.yml' },
+        { id: 'gates', col: 'gate', kind: 'gate', change: 'changed', name: 'gates', does: 'main only from dev · 7 pass' },
         { id: 'rules', col: 'rules', change: 'new', name: 'rulesets', does: 'dev + main require gates' },
-        { id: 'merge', col: 'merge', change: 'changed', name: 'merge', does: 'dev → staging · main → prod' },
-        { id: 'secrets', col: 'jobs', change: 'removed', name: 'secrets', does: 'moved into static' },
-        { id: 'cilint', col: 'jobs', change: 'removed', name: 'ci-lint', does: 'moved into static' },
-        { id: 'contracts', col: 'jobs', change: 'removed', name: 'deploy-contracts', does: 'moved into static' },
+        { id: 'merge', col: 'merge', change: 'changed', name: 'merge', does: 'dev→staging, main→prod' },
+        { id: 'lint', col: 'jobs', change: 'removed', name: 'lint', does: 'moved into static' },
         { id: 'web', col: 'jobs', change: 'removed', name: 'web', does: 'split: web-test + web-build' },
       ],
       edges: [
-        ...['static', 'deps', 'migr', 'py', 'webtest', 'webbuild'].flatMap(j => [['trigger', j], [j, 'gates']]),
+        ...['static', 'deps', 'migrations', 'api', 'webtest', 'webbuild', 'e2e'].flatMap(j => [['trigger', j], [j, 'gates']]),
         ['gates', 'rules'], ['rules', 'merge'],
       ],
       steps: [
-        { t: 'A PR into dev or main starts 6 jobs. Each job has its own cached install.', n: ['trigger', 'static', 'deps', 'migr', 'py', 'webtest', 'webbuild'] },
-        { t: 'static replaces 3 jobs and adds ruff. Its tools are pinned in the repo.', n: ['static', 'secrets', 'cilint', 'contracts'] },
+        { t: 'A PR into dev or main starts 7 jobs. Each job has its own cache.', n: ['trigger', 'static', 'deps', 'migrations', 'api', 'webtest', 'webbuild', 'e2e'] },
+        { t: 'static replaces lint. It adds ruff, and actionlint comes from a pinned image.', n: ['static', 'lint'] },
         { t: 'web splits in two. web-test and web-build run side by side.', n: ['webtest', 'webbuild', 'web'] },
-        { t: 'migrations gets its own empty Postgres, then runs upgrade and check.', n: ['migr'] },
-        { t: 'gates checks the main ← dev rule, then that all 6 jobs passed.', n: ['static', 'deps', 'migr', 'py', 'webtest', 'webbuild', 'gates'] },
+        { t: 'migrations gets its own empty Postgres, then runs upgrade and check.', n: ['migrations'] },
+        { t: 'gates checks the main ← dev rule, then that all 7 jobs passed.', n: ['static', 'deps', 'migrations', 'api', 'webtest', 'webbuild', 'e2e', 'gates'] },
         { t: 'Rulesets require gates. Merge: dev deploys staging, main deploys production.', n: ['gates', 'rules', 'merge'] },
       ],
     },
   },
   panels: {
     today: {
-      trigger: { lead: 'Starts the gate on every pull request event.', meta: 'quality-gates.yml:8-19', link: [8, 19],
+      trigger: { lead: 'Starts the workflow on every pull request event.', meta: 'ci.yml:3-14', link: [3, 14],
         steps: [['Events: <code>opened</code>, <code>synchronize</code>, <code>reopened</code>, <code>labeled</code>, <code>unlabeled</code>'], ['Branches: any base branch'], ['Concurrency: per PR ref, cancel in progress'], ['Permissions: <code>contents: read</code>']] },
-      secrets: { lead: 'Scans the full git history with gitleaks 8.30.1.', meta: 'measured 7s · quality-gates.yml:25-35', link: [25, 35],
-        note: 'gitleaks is downloaded with <code>curl</code>. There is no Make target, so devs cannot run the same check.' },
-      cilint: { lead: 'Lints the workflows with actionlint and zizmor.', meta: 'measured 9s · quality-gates.yml:37-51', link: [37, 51],
-        note: 'Both tools are downloaded with <code>curl</code>. actionlint runs a remote install script through <code>bash &lt;(curl …)</code>. Devs cannot run the same versions.' },
-      contracts: { lead: 'Runs the deploy script unit tests.', meta: 'measured 10s · quality-gates.yml:53-65', link: [53, 65],
-        note: '<code>python -m unittest discover -s scripts/tests</code> after <code>pip install pyyaml</code>.' },
-      deps: { lead: 'Checks that lockfiles are current and scans for known CVEs.', meta: 'measured 21s · quality-gates.yml:67-99', link: [67, 99],
-        steps: [['<code>uv lock --check</code> (root)'], ['<code>pip-audit</code>, platform lock only'], ['<code>pnpm audit --prod --audit-level=high</code>']] },
-      migr: { lead: 'Looks for destructive operations in changed migration files.', meta: 'measured 5s · quality-gates.yml:101-135', link: [101, 135],
+      lint: { lead: 'Lints the web app and the workflows with eslint and actionlint.', meta: 'measured 27s · ci.yml:17-30', link: [17, 30],
+        steps: [['<code>pnpm install --frozen-lockfile</code>', '11s'], ['<code>pnpm lint</code> (eslint)', '6s'], ['actionlint via <code>curl</code>, then run', '10s']],
+        note: 'The actionlint install script is fetched with <code>curl</code> and piped to <code>bash</code>. Devs cannot run the same version.' },
+      deps: { lead: 'Checks that lockfiles are current and scans for known CVEs.', meta: 'measured 21s · ci.yml:32-52', link: [32, 52],
+        steps: [['<code>uv lock --check</code> (root)', '4s'], ['<code>pip-audit</code>, platform lock only', '9s'], ['<code>pnpm audit --prod --audit-level=high</code>', '8s']] },
+      migrations: { lead: 'Looks for destructive operations in changed migration files.', meta: 'measured 5s · ci.yml:54-68', link: [54, 68],
         note: 'It checks for <code>drop_column</code>, <code>drop_table</code> and <code>rename_table</code>. It never runs a migration. Tests build tables with <code>Base.metadata.create_all</code> (<code>tests/conftest.py:37</code>).' },
-      py: { lead: 'Runs the API and audio tests with Postgres and Redis.', meta: 'measured 111s · added by PR #135 · yml:137-193', link: [137, 193],
-        steps: [['Initialize containers (postgres, redis)', '19s'], ['<code>uv sync --locked</code>', '7s'], ['<code>apt-get install ffmpeg</code>', '42s', 'slow'], ['<code>make test-api</code>', '24s'], ['<code>make test-audio</code>', '10s']] },
-      web: { lead: 'Runs vitest, tsc and next build, one after another.', meta: 'measured 153s · added by PR #135 · yml:195-226', link: [195, 226],
-        steps: [['pnpm + Node (store cache)', '11s'], ['Mint Dailies read token', '1s'], ['<code>vercel-install.sh --frozen-lockfile</code>', '3s'], ['<code>make test-web</code>', '87s', 'slow'], ['<code>make typecheck</code>', '13s'], ['<code>make build</code> (cold)', '31s']],
-        note: 'The critical path of the whole gate. No linter runs anywhere.' },
-      gates: { lead: 'Fails unless all 7 jobs report success.', meta: 'measured 3s · quality-gates.yml:228-248', link: [228, 248],
-        note: '<code>if: always()</code>, so a failed, cancelled or skipped job also fails it. Built to be the only required check, but no ruleset requires it.' },
+      api: { lead: 'Runs the API tests with Postgres and Redis.', meta: 'measured 92s · ci.yml:70-104', link: [70, 104],
+        steps: [['Postgres + Redis services', '19s'], ['<code>uv sync --locked</code>', '7s'], ['<code>apt-get install ffmpeg</code>', '42s', 'slow'], ['<code>make test-api</code>', '24s']],
+        note: 'ffmpeg is installed on every run. Nothing caches it.' },
+      web: { lead: 'Runs vitest, tsc and next build, one after another.', meta: 'measured 171s · ci.yml:106-131', link: [106, 131],
+        steps: [['pnpm + Node (store cache)', '11s'], ['Mint app token', '1s'], ['<code>pnpm install --frozen-lockfile</code>', '3s'], ['<code>make test-web</code>', '87s', 'slow'], ['<code>make typecheck</code>', '13s'], ['<code>make build</code> (cold)', '56s']],
+        note: 'The critical path of the whole gate. Lint runs in its own job, but the build still starts cold.' },
+      e2e: { lead: 'Runs the Playwright suite against a preview deploy.', meta: 'not measured · e2e.yml:9-24', link: [9, 24],
+        src: { url: 'https://github.com/acme/storefront/blob/3f9a1c2/.github/workflows/e2e.yml', label: 'e2e.yml' },
+        note: 'ci.yml calls this job with <code>uses:</code>. It came in with PR #198. No run has finished green yet, so there is no time to measure. Time it after the first green run.' },
+      gates: { lead: 'Fails unless all 6 jobs report success.', meta: 'measured 3s · ci.yml:141-160', link: [141, 160],
+        note: '<code>if: always()</code>, so a failed, cancelled or skipped job also fails it. It is built to be the only required check, but no ruleset requires it.' },
       protect: { title: 'required check', lead: 'Nothing requires gates on main or dev.',
-        note: '<code>GET /repos/…/branches/main/protection</code> returns <b>404 “Branch not protected”</b>. The same for <code>dev</code>. There are no rulesets. A red PR can merge, and a direct push to <code>main</code> deploys to production with no checks.' },
+        note: '<code>GET /repos/acme/storefront/branches/main/protection</code> returns <b>404 “Branch not protected”</b>. The same for <code>dev</code>. There are no rulesets. A red PR can merge, and a direct push to <code>main</code> deploys with no checks.' },
       merge: { lead: 'PRs merge into main or dev, and each push deploys.',
-        note: 'PRs merge into both <code>main</code> (9 of the last 15) and <code>dev</code> (6 of 15). Each push starts <code>deploy.yml</code> and a Vercel build.' },
+        note: 'PRs merged into <code>main</code> (9 of the last 15) and <code>dev</code> (6 of 15). Each push starts <code>deploy.yml</code>.' },
     },
     proposed: {
       trigger: { lead: 'Same events as today.',
         note: 'PRs into <code>dev</code>, promotion PRs into <code>main</code>, and stacked PRs all run the full gate.' },
-      static: { lead: 'One job for every check that only reads the source.', meta: '~30s est. · no services',
-        cmp: ['Three jobs: <code>secrets</code>, <code>ci-lint</code>, <code>deploy-contracts</code>. Tools come from <code>curl</code>.', 'One job, one install. Tools pinned in <code>uv.lock</code> or by image digest.'],
-        steps: [['Checkout, fetch-depth 0', '~2s'], ['<code>uv sync --locked</code> (cached)', '~7s'], ['<code>make secrets</code> (gitleaks image)', '~7s'], ['<code>make lint-ci</code> (actionlint image, zizmor)', '~9s'], ['<code>make lint-py</code> (ruff check, format --check)', '~2s', 'new'], ['<code>make test-deploy</code>', '~3s']],
+      static: { lead: 'One job for every check that only reads the source.', meta: '~31s est. · from measured lint (27s)',
+        cmp: ['Lint job: eslint, then actionlint from a <code>curl</code> install.', 'One job, one install per tool. Tools pinned in <code>pnpm-lock.yaml</code>, <code>uv.lock</code> or an image digest.'],
+        steps: [['Checkout, fetch-depth 0', '~2s'], ['<code>uv sync --locked</code> (cached)', '~7s'], ['<code>pnpm install --frozen-lockfile</code> (cached)', '~6s'], ['<code>pnpm lint</code> (eslint)', '~5s'], ['<code>make lint-py</code> (ruff check, format --check)', '~2s', 'new'], ['<code>make lint-ci</code> (actionlint image)', '~9s']],
         why: 'Steps after the first use <code>if: ${{ !cancelled() }}</code>. One run then shows every failure, not only the first. The job still fails, so <code>gates</code> still fails.' },
-      deps: { lead: 'Checks both lockfiles for freshness and known CVEs.', meta: '~25s est.',
-        cmp: ['<code>pip-audit</code> covers the platform lock only.', 'Also audits the root lock: audio, CLI and the ML stack.'],
-        steps: [['<code>uv lock --check</code> (root + platform)'], ['<code>pip-audit</code> platform lock'], ['<code>pip-audit</code> root lock', '', 'new'], ['<code>pnpm audit --prod --audit-level=high</code>']],
-        why: 'The audit blocks the PR. No scheduled audit job.',
-        note: '<code>make audit</code> stays out of <code>make gate</code>. Its result depends on the advisory feed of the day, not on the code.' },
-      migr: { lead: 'Runs every migration on its own empty Postgres.', meta: '~40s est. · own Postgres service',
+      deps: { lead: 'Checks both lockfiles for freshness and known CVEs.', meta: '~29s est. · from measured deps (21s)',
+        cmp: ['<code>pip-audit</code> covers the platform lock only.', 'Also audits the root lock: the worker and CLI packages.'],
+        steps: [['<code>uv lock --check</code> (root + platform)', '~5s'], ['<code>pip-audit</code> platform lock', '~9s'], ['<code>pip-audit</code> root lock', '~7s', 'new'], ['<code>pnpm audit --prod --audit-level=high</code>', '~8s']],
+        why: 'The audit blocks the PR. There is no scheduled audit job.',
+        note: 'Advisories change daily, so a new CVE can fail a PR that did not change its lockfiles.' },
+      migrations: { lead: 'Runs every migration on its own empty Postgres.', meta: '~36s est. · Postgres start from measured api-tests (19s)',
         cmp: ['Only greps changed files for destructive operations.', 'Upgrades an empty database to head, then checks models match.'],
-        steps: [['Postgres service start', '~19s'], ['<code>uv sync --locked</code> (cached)', '~7s'], ['Destructive guard (unchanged)', '&lt;1s'], ['<code>alembic heads</code> → exactly 1', '~2s', 'new'], ['<code>alembic upgrade head</code> on the empty DB', '~5s', 'new'], ['<code>alembic check</code> (models = migrations)', '~2s', 'new']],
-        why: 'A separate job on purpose. A migration failure shows as <code>migrations</code> in <code>gates</code>, and the test suite’s <code>create_all</code> cannot touch this database. It runs in parallel, so it adds no wall time.',
+        steps: [['Postgres service start', '~19s'], ['<code>uv sync --locked</code> (cached)', '~7s'], ['Destructive-op guard (unchanged)', '<1s'], ['<code>alembic heads</code> → exactly 1', '~2s', 'new'], ['<code>alembic upgrade head</code> on the empty DB', '~5s', 'new'], ['<code>alembic check</code> (models = migrations)', '~2s', 'new']],
+        why: 'A separate job on purpose. A failure shows as <code>migrations</code> in <code>gates</code>, and the test suite’s <code>create_all</code> cannot touch this database. It runs in parallel, so it adds no wall time.',
         note: '<code>migrations/env.py</code> already sets <code>target_metadata</code> and <code>compare_type=True</code>, so <code>alembic check</code> works with no code change.' },
-      py: { lead: 'Runs the API and audio tests. ffmpeg comes from a cache.', meta: '~72s est.',
+      api: { lead: 'Runs the API tests. ffmpeg comes from a cache.', meta: '~53s est. · from measured 92s',
         cmp: ['<code>apt-get install ffmpeg</code> takes 42s on every run.', 'A pinned static ffmpeg in <code>actions/cache</code>, checked with SHA-256.'],
-        steps: [['Postgres + Redis services', '19s'], ['<code>uv sync --locked</code> (cached)', '7s'], ['ffmpeg: cache hit, or download + sha256 check', '~3s', 'new'], ['<code>make test-api</code>', '24s'], ['<code>make test-audio</code>', '10s']],
+        steps: [['Postgres + Redis services', '19s'], ['<code>uv sync --locked</code> (cached)', '7s'], ['ffmpeg: cache hit, or download + sha256 check', '~3s', 'new'], ['<code>make test-api</code>', '24s']],
         why: 'Removes the 42s <code>apt-get</code> step.' },
-      webtest: { lead: 'Runs vitest in its own job.', meta: '~101s est. · longest job',
+      webtest: { lead: 'Runs vitest in its own job.', meta: '~102s est. · from measured test step (87s)',
         cmp: ['vitest ran inside <code>web</code>, before tsc and the build.', 'vitest runs in parallel with <code>web-build</code>.'],
-        steps: [['pnpm + Node (store cache), App token, install', '~15s'], ['<code>make test-web</code>', '87s']],
-        why: 'The longest job in the target. The critical path drops from 153s to about 101s.',
-        note: 'Estimates use today’s measured step times. Blacksmith 4 vCPU has twice today’s cores, so the real time should be lower.' },
-      webbuild: { lead: 'Lints, type-checks and builds the web app.', meta: '~63s est.',
-        cmp: ['No linter. <code>next build</code> starts cold.', 'oxlint first, then tsc and a warm <code>next build</code>.'],
-        steps: [['pnpm + Node (store cache), App token, install', '~15s'], ['Restore <code>.next/cache</code>', '~2s', 'new'], ['<code>make lint-web</code> (oxlint --type-aware)', '~5s', 'new'], ['<code>make typecheck</code>', '13s'], ['<code>make build</code> (warm cache)', '≤31s']],
-        why: 'Lint, types and build share <code>node_modules</code>, so they run in one job, one after another.',
-        note: 'Pin an exact oxlint version. The JS plugin API is still alpha, and custom rules cannot see TypeScript types.' },
-      gates: { lead: 'The only required check, on both branches.', meta: '~3s · blacksmith-2vcpu',
-        cmp: ['Fails unless all 7 jobs succeed. Nothing requires it.', 'Also rejects a PR into <code>main</code> that does not come from <code>dev</code>.'],
+        steps: [['pnpm + Node (store cache), app token, install', '~15s'], ['<code>make test-web</code>', '87s']],
+        why: 'The critical path drops from 171s to about 102s.',
+        note: 'Runs on <code>ubuntu-latest-4-cores</code>, twice the cores of the standard runner. The real time should be lower than the estimate.' },
+      webbuild: { lead: 'Type-checks and builds the web app.', meta: '~61s est. · from measured web steps',
+        cmp: ['One job, after vitest: tsc, then a cold <code>next build</code>.', 'Type check and warm <code>next build</code> in their own job. Lint moved to static.'],
+        steps: [['pnpm + Node (store cache), app token, install', '~15s'], ['Restore <code>.next/cache</code>', '~2s', 'new'], ['<code>make typecheck</code>', '13s'], ['<code>make build</code> (warm cache)', '~31s']],
+        why: 'Types and the build share <code>node_modules</code> and <code>.next</code>, so one job runs them in order.',
+        note: 'The warm build time is an estimate. It needs one run with a restored cache to measure.' },
+      e2e: { lead: 'Runs the Playwright suite. Same job as today.', meta: 'not measured · no run history yet', link: [9, 24],
+        src: { url: 'https://github.com/acme/storefront/blob/3f9a1c2/.github/workflows/e2e.yml', label: 'e2e.yml' },
+        note: 'There is no estimate. Nothing to base one on until the job finishes green once.' },
+      gates: { lead: 'The only required check, on both branches.', meta: '~3s · ubuntu-latest',
+        cmp: ['Fails unless all 6 jobs succeed. Nothing requires it.', 'Fails unless all 7 jobs succeed. Also rejects a PR into <code>main</code> from any branch but <code>dev</code>.'],
         steps: [['If the base is <code>main</code>: the head must be <code>dev</code> from this repository', '', 'new'], ['Every job in <code>needs</code> is <code>success</code> (unchanged)']],
-        code: ['+ - name: main only accepts pull requests from dev', "+   if: github.base_ref == 'main'", '+   env:', '+     HEAD_REF: ${{ github.head_ref }}', '+     HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}', '+   run: |', '+     if [[ "$HEAD_REF" != dev || "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]]; then', '+       echo "::error::main only accepts pull requests from dev"', '+       exit 1', '+     fi'],
+        code: ['   - name: all jobs passed', '+ - name: main only accepts pull requests from dev', "+   if: github.base_ref == 'main'", '+   env:', '+     HEAD_REF: ${{ github.head_ref }}', '+     HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}', '+   run: |', '+     if [[ "$HEAD_REF" != dev || "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]]; then', '+       echo "::error::main only accepts pull requests from dev"', '+       exit 1', '+     fi'],
         why: 'Rulesets cannot limit the head branch, so this step does. The repository check stops a fork branch that is also named <code>dev</code>.' },
       rules: { lead: 'Rulesets on dev and main make gates required.',
         stepsTitle: 'What it would set',
@@ -383,19 +390,16 @@ const DATA = {
         stepsTitle: 'The path to production',
         steps: [['Work branch → PR into <code>dev</code>'], ['Merge to <code>dev</code> → deploy staging'], ['Promotion PR <code>dev</code> → <code>main</code>, merge commit', '', 'new'], ['Merge to <code>main</code> → deploy production'], ['Hotfix: the same path. No direct route to <code>main</code>.']],
         why: 'The promotion PR runs <code>gates</code> on everything merged since the last release. Two PRs that pass alone but break together fail there, before production. So <code>dev</code> needs no merge queue. Environments: <code>staging</code> accepts only <code>dev</code>, <code>production</code> only <code>main</code>.',
-        note: 'Destructive migrations take two promotions: code first, then the migration with the <code>destructive-migration</code> label. AGENTS.md still describes the one-branch sequence.' },
-      secrets: { lead: 'Moves into <code>static</code> as <code>make secrets</code>.',
-        cmp: ['Its own job. gitleaks is downloaded with <code>curl</code>.', 'A step in <code>static</code>. gitleaks runs from a digest-pinned image.'],
-        note: 'The image is pinned in <code>docker-compose.yml</code>, profile <code>tools</code>. Dependabot updates it.' },
-      cilint: { lead: 'Moves into <code>static</code> as <code>make lint-ci</code>.',
-        cmp: ['Its own job. actionlint runs a remote install script.', 'Steps in <code>static</code>. actionlint from a pinned image, zizmor from <code>uv.lock</code>.'],
-        note: 'The actionlint image includes shellcheck, so the shell in every <code>run:</code> block is checked too.' },
-      contracts: { lead: 'Moves into <code>static</code> as <code>make test-deploy</code>.',
-        cmp: ['Its own job, with an extra <code>pip install pyyaml</code>.', 'A step in <code>static</code>. The platform venv already has pyyaml.'] },
-      web: { lead: 'Splits into <code>web-test</code> and <code>web-build</code>.',
-        cmp: ['One job: vitest, tsc and next build in a row. 153s.', 'Two jobs side by side. The longest is about 101s.'],
+        note: 'Destructive migrations take two promotions: code first, then the migration with the <code>destructive-migration</code> label. CONTRIBUTING.md still describes the one-branch sequence.' },
+      lint: { lead: 'Moves into <code>static</code>, which runs the same checks.',
+        cmp: ['One job. actionlint is fetched with <code>curl</code> and piped to <code>bash</code>.', 'A step in <code>static</code>. actionlint comes from a pinned image.'],
         stepsTitle: 'Where its work goes',
-        steps: [['vitest → <code>web-test</code>'], ['tsc, next build → <code>web-build</code>'], ['oxlint → <code>web-build</code>', '', 'new']],
+        steps: [['eslint → <code>static</code>'], ['actionlint → <code>static</code>'], ['ruff → <code>static</code>', '', 'new']],
+        note: 'The actionlint image includes shellcheck, so the shell in every <code>run:</code> block is checked too.' },
+      web: { lead: 'Splits into <code>web-test</code> and <code>web-build</code>.',
+        cmp: ['One job: vitest, tsc and next build in a row. 171s.', 'Two jobs side by side. The longest is about 102s.'],
+        stepsTitle: 'Where its work goes',
+        steps: [['vitest → <code>web-test</code>'], ['tsc, next build → <code>web-build</code>'], ['Restore <code>.next/cache</code> → <code>web-build</code>', '', 'new']],
         note: 'The extra install costs about 15s of runner time.' },
     },
   },
@@ -408,6 +412,7 @@ const DATA = {
 const $ = s => document.querySelector(s);
 const M = DATA.meta;
 const VIEW_NAMES = ['today', 'proposed'];
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 document.title = M.title;
 $('#crumbFile').textContent = M.crumb;
 $('#headline').innerHTML = M.headline;
@@ -416,6 +421,36 @@ for (const v of VIEW_NAMES) {
   const [label, sub] = $(`.seg [data-view="${v}"]`).children;
   label.textContent = M[v].label;
   sub.textContent = M[v].sub;
+}
+
+// ---------- data check: log problems, drop what cannot draw, keep the rest ----------
+function validate(D) {
+  const problems = [];
+  const colIds = new Set(D.columns.map(c => c.id));
+  for (const v of VIEW_NAMES) {
+    const label = M[v].label, view = D.views[v], panels = D.panels[v] || {};
+    view.nodes = view.nodes.filter(n => {
+      if (colIds.has(n.col)) return true;
+      problems.push(`${label}: node "${n.id}" has col "${n.col}", which is not a column id. Node left out.`);
+      return false;
+    });
+    const ids = new Set(view.nodes.map(n => n.id));
+    view.edges = view.edges.filter(([a, b]) => {
+      if (ids.has(a) && ids.has(b)) return true;
+      problems.push(`${label}: edge "${a}" → "${b}" uses a node that is not in this view. Edge left out.`);
+      return false;
+    });
+    for (const n of view.nodes) if (!panels[n.id]) problems.push(`${label}: node "${n.id}" has no panel.`);
+    view.steps.forEach((s, i) => s.n.filter(id => !ids.has(id)).forEach(id => problems.push(`${label}: step ${i + 1} names unknown node "${id}".`)));
+  }
+  if (D.meta.select && !D.views.proposed.nodes.some(n => n.id === D.meta.select)) problems.push(`meta.select "${D.meta.select}" is not a node in the Proposed view.`);
+  return problems;
+}
+const PROBLEMS = validate(DATA);
+for (const p of PROBLEMS) console.error(`[ci-lens] ${p}`);
+if (PROBLEMS.length) {
+  $('#banner').innerHTML = `<b>Data check: ${PROBLEMS.length} problem${PROBLEMS.length === 1 ? '' : 's'}.</b> The page drew what it could.<ul>${PROBLEMS.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`;
+  $('#banner').hidden = false;
 }
 
 // ---------- layout: columns left to right, nodes stacked and centred, removed nodes in a lane below ----------
@@ -468,15 +503,15 @@ const ICON_TRIGGER = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidde
 const ICON_SHIELD = '<svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M7 1 L13 3.5 V8 C13 11.5 10.4 14 7 15 C3.6 14 1 11.5 1 8 V3.5 Z" fill="none" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 const PLAY = '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M4 2.2 L11.5 7 L4 11.8 Z" fill="#fff"/></svg>';
 const PAUSE = '<svg width="14" height="14" viewBox="0 0 14 14"><rect x="3" y="2" width="3" height="10" rx="1" fill="#fff"/><rect x="8" y="2" width="3" height="10" rx="1" fill="#fff"/></svg>';
-const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const tagOf = n => n.tag ?? TAG[n.change];
 const labelOf = (label, v) => typeof label === 'string' ? label : label[v];
 
 function nodeHTML(n) {
-  const tag = tagOf(n);
-  if (n.kind === 'trigger') return `${ICON_TRIGGER}<span class="name">${n.name}</span>`;
-  if (n.kind === 'gate') return `<div class="row"><span class="name">${n.name}</span>${tag ? `<span class="tag">${tag}</span>` : ICON_SHIELD}</div><span class="does">${n.does}</span>`;
-  return `<div class="row"><span class="name">${n.name}</span>${tag ? `<span class="tag">${tag}</span>` : ''}</div><span class="does">${n.does}</span>`;
+  const tag = tagOf(n), name = esc(n.name), does = esc(n.does || '');
+  const tagHTML = tag ? `<span class="tag">${esc(tag)}</span>` : '';
+  if (n.kind === 'trigger') return `${ICON_TRIGGER}<span class="name">${name}</span>`;
+  if (n.kind === 'gate') return `<div class="row"><span class="name">${name}</span>${tag ? tagHTML : ICON_SHIELD}</div><span class="does">${does}</span>`;
+  return `<div class="row"><span class="name">${name}</span>${tagHTML}</div><span class="does">${does}</span>`;
 }
 
 function render(view) {
@@ -495,7 +530,7 @@ function render(view) {
   }
   const stages = COLS.map(c => [labelOf(c.label, view), c.x, 0]);
   if (LANE[view]) stages.push(['Removed in this proposal', LANE[view].x, LANE[view].y]);
-  stagesEl.innerHTML = stages.map(([t, x, y]) => `<div class="stage" style="left:${x}px;top:${y}px">${t}</div>`).join('');
+  stagesEl.innerHTML = stages.map(([t, x, y]) => `<div class="stage" style="left:${x}px;top:${y}px">${esc(t)}</div>`).join('');
   renderLegend();
   svg.classList.add('fading');
   clearTimeout(S.edgeTimer);
@@ -556,19 +591,20 @@ function select(id) {
   S.sel = id;
   const today = S.view === 'today';
   const chip = n.change || (n.kind === 'gap' ? 'gap' : today ? 'today' : null);
-  const chipText = tagOf(n) || (today ? 'TODAY' : '');
+  const chipText = esc(tagOf(n) || (today ? 'TODAY' : ''));
   const sec = [];
-  sec.push(`<div class="ps head"><div class="ptitle"><div><h2>${p.title || n.name}</h2>${chip ? `<span class="chip ${chip}">${chipText}</span>` : ''}</div>
+  sec.push(`<div class="ps head"><div class="ptitle"><div><h2>${esc(p.title || n.name)}</h2>${chip ? `<span class="chip ${chip}">${chipText}</span>` : ''}</div>
     <button id="close" aria-label="Close details"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 2 L10 10 M10 2 L2 10" stroke="#6B6B70" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
-    <p class="plead">${p.lead}</p>${p.meta ? `<span class="pmeta">${p.meta}</span>` : ''}</div>`);
-  if (p.cmp) sec.push(`<div class="ps"><span class="lbl">What changes</span><div class="cmp"><div><b>${M.today.label.toUpperCase()}</b><span>${p.cmp[0]}</span></div><div class="p ${n.change || ''}"><b>${M.proposed.label.toUpperCase()}</b><span>${p.cmp[1]}</span></div></div></div>`);
-  if (p.steps) sec.push(`<div class="ps"><span class="lbl">${p.stepsTitle || (today ? 'What it does' : 'What it would do')}</span><ol class="steps">${p.steps.map(([t, d, f], i) =>
-    `<li class="${f === 'new' ? 'nw' : f || ''}"><span class="n">${i + 1}</span><span class="t">${t}${f === 'new' ? '<span class="tag">NEW</span>' : ''}</span>${d ? `<span class="d">${d}</span>` : ''}</li>`).join('')}</ol></div>`);
+    <p class="plead">${p.lead}</p>${p.meta ? `<span class="pmeta">${esc(p.meta)}</span>` : ''}</div>`);
+  if (p.cmp) sec.push(`<div class="ps"><span class="lbl">What changes</span><div class="cmp"><div><b>${esc(M.today.label.toUpperCase())}</b><span>${p.cmp[0]}</span></div><div class="p ${n.change || ''}"><b>${esc(M.proposed.label.toUpperCase())}</b><span>${p.cmp[1]}</span></div></div></div>`);
+  if (p.steps) sec.push(`<div class="ps"><span class="lbl">${esc(p.stepsTitle || (today ? 'What it does' : 'What it would do'))}</span><ol class="steps">${p.steps.map(([t, d, f], i) =>
+    `<li class="${f === 'new' ? 'nw' : f || ''}"><span class="n">${i + 1}</span><span class="t">${t}${f === 'new' ? '<span class="tag">NEW</span>' : ''}</span>${d ? `<span class="d">${esc(d)}</span>` : ''}</li>`).join('')}</ol></div>`);
   if (p.code) sec.push(`<div class="ps"><span class="lbl">Workflow diff</span><div class="code">${p.code.map(l => `<div class="${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}">${esc(l)}</div>`).join('')}</div></div>`);
   if (p.why || p.note) sec.push(`<div class="ps">${p.why ? `<span class="lbl">Why</span><p class="ptext">${p.why}</p>` : ''}${p.note ? `<span class="lbl">${p.why ? 'Note' : 'Details'}</span><p class="ptext">${p.note}</p>` : ''}</div>`);
   $('#pbody').innerHTML = sec.join('');
   $('#pbody').scrollTop = 0;
-  $('#pfoot').innerHTML = p.link && M.source ? `<a href="${M.source}#L${p.link[0]}-L${p.link[1]}" target="_blank" rel="noopener">View in ${M.sourceLabel} <svg width="12" height="12" viewBox="0 0 12 12"><path d="M4 2 H10 V8 M10 2 L3 9" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>` : '';
+  const src = p.src || { url: M.source, label: M.sourceLabel };
+  $('#pfoot').innerHTML = p.link && src.url ? `<a href="${esc(src.url)}#L${p.link[0]}-L${p.link[1]}" target="_blank" rel="noopener">View in ${esc(src.label)} <svg width="12" height="12" viewBox="0 0 12 12"><path d="M4 2 H10 V8 M10 2 L3 9" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>` : '';
   $('#close').onclick = closePanel;
   document.body.classList.add('panel-open');
   highlight();
@@ -671,7 +707,7 @@ addEventListener('keydown', e => {
   else if (k === 'w') { S.playing ? stop() : play(); renderPlayer(); }
   else if (k === 'arrowright') { stop(); setStep(Math.min(n - 1, S.step + 1)); }
   else if (k === 'arrowleft') { stop(); setStep(Math.max(-1, S.step - 1)); }
-  else if (k === 'escape') { if (S.sel) closePanel(); else exitWalk(); }
+  else if (k === 'escape') { if (S.step >= 0) exitWalk(); if (S.sel) closePanel(); }
   else if (k === 'f') fit();
   else if (k === '+' || k === '=') zoomAt(1.2);
   else if (k === '-') zoomAt(1 / 1.2);

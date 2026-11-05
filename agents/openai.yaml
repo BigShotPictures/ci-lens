@@ -1,0 +1,7 @@
+interface:
+  display_name: "CI Lens"
+  short_description: "Audit CI from facts, propose Today vs Proposed, and write an exact build spec"
+  default_prompt: "Use $ci-lens to audit this repo's CI and propose a better one."
+
+policy:
+  allow_implicit_invocation: false

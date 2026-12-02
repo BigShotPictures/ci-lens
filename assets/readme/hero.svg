@@ -3,18 +3,23 @@
   <desc id="desc">CI Lens is an agent skill. It turns CI into a ship signal: green means safe to ship, red names the reason. A small pipeline flips from Today, where no ruleset requires the gate, to Proposed, where a ruleset requires it.</desc>
 
   <style>
-    .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    @font-face { font-family: "Plus Jakarta Sans"; font-weight: 800; src: url(data:font/woff2;base64,d09GMgABAAAAAASAABAAAAAACNgAAAQmAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYbgTgcKAZgP1NUQVREAGQRCAqEMINUCxIAATYCJAMgBCAFhTwHIAwHG1YHyAQe+Dqr939VuqOhq52dFhQ0nKThaIyldUqy4M1XuC4Op21a+3wKp7LGt7eOsaiLisMoLG/TGjQpS4RaZPdELDAXAVhh3RJBQYx1CZhJJAdZ19BmZ+X8eHARWVDLKN+KjDmvfxGjJzOEVSRGhFfSVmlupnESgwG5T/8dG9R/nY4eByQeFyioCSmhMWAaycinzEgmGbtWSiqnLQsi8rCiTYojL5R9ulZnghjBJpowxB0JvYqxg/TN9s7WTl5HI6Cu1OPBsFp4NMRVdFjGy58I0KYgh8AL6y1EYsreqemgULCNM8HxeWFBsB61kk0K6PXCiCPMirZsMQZKc/mipJWzu4DVrM7arFFLM214WSSAd0oc0H/QX9Vf0J/Tb9Ov06/quF3NFghdZxWONsJq8NxwP6b/uZxetbqFZkYlV8WrMbbNaaNiFUEOu+gavzCKkcXxz56yXBSJZNufjJovDIc5FolYLvos1/F4OGwxWFQMVlSTklLyhQjHrl9vFSvst0U/NV/4cTju5sgnlos+2ua4ubKXrU/JFyHNyvFHXzRf+PzDyPELo07XIxFU/JI4fuO9yc6O1jvst35qvvB5jt1wT5Kj3apwuPTOBmNDrIn7/pfcZek6V+ydKrqot7fwYu/kuaLu7mP5/f3J56qTRhrqatzlBfPNzQUL7vKaupGGpHPVyf39x/Kp+emmn9Cfmyg9S7nFdbSt/nhnT9PRg80d1W5bXXPCWPHqjJIbFusacm/cUDNpSwlta04s31EfTbNd9s/eoj/qSoc1CuMvnt+r2TOKK4Zyc4cqRq+t1C75YOeOLy7RKrFaBk7ZNzUu5LY2ZqdpWzZZHz+8fmhLzdpGe0lubuvw7vKufS2baxdzn/jRtiN2g+WJR/KdW2rXNXaV5ua1Du8GAAHaJdemx615vXd0VdlvRkX5MS3yzRNpm5V139931ZDe9v9fhssMd6PlVuk51dN/p7f9V2+47MR8apTHKFNU0sQuamQCNdJNnHRRKBU28vQJzjbiIZahW9mmyk+xx8q1nlk1Ef63xYTEFRSINK5kpdjJVWgi2q0Wcw2UcDM3hhxmESvx5OUJBSs2jGtmLRu5FqyYpfQ26GGJBcZZpJkg/Y15ZnBTzz6C+BmnhiXm8eDCywxTTBM0yoMsE6CETHpbADd+ZlgmSIAMzD3DPPHIEn6myKSTBtroYp4QAVoYZw4D/1DQO+ywAOnDIZ3g7+j+JRbRyCGDLArJppQpJgmyVKk8wCBZZFCMj+eSxTA233Y6aaWT0sGRPdEpQsxXVDbtpTFGjRGlZdeyxDL7wZFDJ10EZBmz17AzjRet201d+FliFi/uDrzVhHZCCrG0qLdtV7xTzEjZISbIwL3PkAmZZo6ZTZD9LOMlExS44M2VcCN1L7YfLfN5oZ9+XL0E) format("woff2"); }
+    @font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; src: url(data:font/woff2;base64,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) format("woff2"); }
+    @font-face { font-family: "Plus Jakarta Sans"; font-weight: 500; src: url(data:font/woff2;base64,d09GMgABAAAAAAQ4ABAAAAAACCQAAAPeAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYbgQ4cKAZgP1NUQVREAFQRCAqDWIMeCw4AATYCJAMYBCAFhSQHIAwHG8YGyAQC/t2seUmg2Kqn4pCKSqioh909NXouBnydqOZ/7ufroj29Baf2ou/aoi3ThjsDG4+GG0YW2BeSrxKdl741OlMHFiMAF75HQjigNNeAgyhSkcor61tZOztkzBs3yirUtyJvZmx5Hlsfr8wVJGwIn4S21ggqyUbGQuoTyIFDIYdkpA6EYCeijCFGvBGzqZPBh1FpXPzK0kp+qdNa13UR/cSJcj7vKoNZzOBhD7fqdTpPorKirDUjwLJejKqIc66IZ5f0lYB6gsSF+WBzw4vKOjAxaQgZC6eMoVnhRLAZZa2AJFwgqhQiTPyqMAKQt8fWwTqfQvEdwPa7SEFliFkWWbmg+rEl5mfmleb55jnmWXuj80KBME3WCVgbjMvahX+27Y1VbIplF3q+oCiK4lG2rHcPiHUYYh3z8R+0+YNBcUwoVNVB67OPcvRrztVQSIhjgg7/u+72K0Ih52oggOQQ0Te++q7T4lTajJ+dd8yac/S77zr8wdRtUs8GimOCz73L0YHAkD/Y3nFbwLn6hjjm5oe3tu//qHM10NZ6e9Dhf5Sjb7pvS9vWBXlXV9oqw2rJh/87nzkzvDGeck9iVHlj0kMvqI1378n+ITK8Li6tNiGhxnOKuzgzQ6vUrN74T0tyO8KTC/u09Oas+Z5xy7orGnZR/Vvfb1S98EmPcf8HE9ll9QdrKo5s0iuOOljTUDKd8+wPeXdvSdNT3O2Z2e5WPTUtzZuitWdlau3eFGzOpgP69rKayAU9K8V9UcT2W72/eLdWby5tSE9OrmyNzaharNpWXBexoyrZE//nvm2H7/21Y0fJxmo925NS1RELPAG7pI2e3Xt3OAfW5f9mk+UvTZz37nJvzxZ+eMM5veaA6bAMKk/cQ7u0Bfk89napOfDfHZbB+/46WKWjyZeKSOU7qqXLqBYmsdxG68/KKGH0YtmGeO68Ls7vc8pzEnhW1CZ6QbLYqZdYK1x6mVJeblSW6y3kcqbeiptR3Voy0UqEjIsI8MPEW/lOsQNzD0EzC8wxxDw1GE9+7RQjNDDGKGI+5ujwECQmmMSoOOPduIFckkhihRGWmWIRw2I1QfDrLBoLLDNBEjqV1ONlFh8r1DLEDGCZAi3E1hU8JH47LO/jtwXmUUlFI5ksUshjgnEMFlhgFuY9JKOR05lGMn1rjV8rOnXo5HH5zYkJfMzG1FbNVM+hepZqYRkLLHKIFoRS2IlDcjV6lVYmGUPd4yIvyywwzRgje/CV4NMdUxRb1jzuHvgmmEoKfQyjMXI/IUkndsYbjcEhLDJGkhIQ/5VEg7bmGHF/kPwHhXnCncpp) format("woff2"); }
+    @font-face { font-family: "Geist Mono"; font-weight: 600; src: url(data:font/woff2;base64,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) format("woff2"); }
+    @font-face { font-family: "Geist Mono"; font-weight: 400; src: url(data:font/woff2;base64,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) format("woff2"); }
+    .sans { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .mono { font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     #today { opacity: 0; animation: today 7s ease-in-out infinite; }
     #proposed { animation: proposed 7s ease-in-out infinite; }
     #thumb { transform: translateX(158px); animation: thumb 7s cubic-bezier(.2, .8, .2, 1) infinite; }
-    #lbl-today { fill: #6B6B70; animation: lbl-on 7s ease-in-out infinite; }
-    #lbl-proposed { fill: #0B0B0C; animation: lbl-off 7s ease-in-out infinite; }
+    #lbl-today { fill: #9A9DA5; animation: lbl-on 7s ease-in-out infinite; }
+    #lbl-proposed { fill: #0B0C0F; animation: lbl-off 7s ease-in-out infinite; }
     @keyframes today    { 0%, 38% { opacity: 1; } 42%, 92% { opacity: 0; } 96%, 100% { opacity: 1; } }
     @keyframes proposed { 0%, 42% { opacity: 0; } 46%, 88% { opacity: 1; } 92%, 100% { opacity: 0; } }
     @keyframes thumb    { 0%, 38% { transform: translateX(0); } 46%, 88% { transform: translateX(158px); } 96%, 100% { transform: translateX(0); } }
-    @keyframes lbl-on   { 0%, 38% { fill: #0B0B0C; } 46%, 88% { fill: #6B6B70; } 96%, 100% { fill: #0B0B0C; } }
-    @keyframes lbl-off  { 0%, 38% { fill: #6B6B70; } 46%, 88% { fill: #0B0B0C; } 96%, 100% { fill: #6B6B70; } }
+    @keyframes lbl-on   { 0%, 38% { fill: #0B0C0F; } 46%, 88% { fill: #9A9DA5; } 96%, 100% { fill: #0B0C0F; } }
+    @keyframes lbl-off  { 0%, 38% { fill: #9A9DA5; } 46%, 88% { fill: #0B0C0F; } 96%, 100% { fill: #9A9DA5; } }
     @media (prefers-reduced-motion: reduce) {
       #today, #proposed, #thumb, #lbl-today, #lbl-proposed { animation: none; }
     }
@@ -22,95 +27,125 @@
 
   <defs>
     <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
-      <circle cx="12" cy="12" r="1.1" fill="#DCDCE0"/>
+      <circle cx="12" cy="12" r="1.1" fill="#FFFFFF" fill-opacity="0.07"/>
     </pattern>
+    <pattern id="zebra" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="2" height="6" fill="#F28B82" fill-opacity="0.22"/>
+    </pattern>
+    <radialGradient id="spotlight" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(170 70) scale(560 330)">
+      <stop offset="0" stop-color="#FFD843" stop-opacity="0.09"/>
+      <stop offset="1" stop-color="#FFD843" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="new-tint">
+      <stop offset="0" stop-color="#6FD6A1" stop-opacity="0.12"/>
+      <stop offset="0.7" stop-color="#6FD6A1" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="changed-tint">
+      <stop offset="0" stop-color="#8AB4F8" stop-opacity="0.12"/>
+      <stop offset="0.7" stop-color="#8AB4F8" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="card">
+      <rect width="1200" height="420" rx="24"/>
+    </clipPath>
   </defs>
 
-  <rect width="1200" height="420" rx="24" fill="#FFFFFF"/>
-  <rect width="1200" height="420" rx="24" fill="url(#dots)"/>
-  <rect x="0.5" y="0.5" width="1199" height="419" rx="23.5" fill="none" stroke="#E6E6E8"/>
+  <g clip-path="url(#card)">
+    <rect width="1200" height="420" fill="#0B0C0F"/>
+    <rect width="1200" height="420" fill="url(#dots)"/>
+    <rect width="1200" height="420" fill="url(#spotlight)"/>
+  </g>
+  <rect x="0.5" y="0.5" width="1199" height="419" rx="23.5" fill="none" stroke="#23262C"/>
 
   <g id="title-block" transform="translate(0 26)">
     <g transform="translate(56 56) scale(2)">
-      <rect width="22" height="22" rx="6" fill="#1F4FE0"/>
-      <circle cx="10" cy="10" r="4.5" fill="none" stroke="#FFFFFF" stroke-width="2"/>
-      <path d="M13.5 13.5 L17 17" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <path d="M1 7 V1 H7 M15 1 H21 V7 M21 15 V21 H15 M7 21 H1 V15" fill="none" stroke="#FFD843" stroke-width="2"/>
+      <circle cx="11" cy="11" r="3.6" fill="#FFD843"/>
     </g>
-    <rect x="114" y="63" width="142" height="30" rx="6" fill="#EEF2FD"/>
-    <text x="185" y="84" class="mono" font-size="16" font-weight="700" letter-spacing="1.3" fill="#1F4FE0" text-anchor="middle">AGENT SKILL</text>
+    <rect x="114" y="63" width="128" height="30" rx="15" fill="#FFD843" fill-opacity="0.08"/>
+    <text x="178" y="84" class="sans" font-size="16" font-weight="700" fill="#FFD843" text-anchor="middle">Agent skill</text>
 
-    <text x="52" y="196" class="sans" font-size="96" font-weight="800" letter-spacing="-3.4" fill="#0B0B0C">CI Lens</text>
+    <text x="50" y="196" class="sans" font-size="96" font-weight="800" letter-spacing="-4.3" fill="#F3F3F1">CI Lens</text>
 
-    <text x="56" y="256" class="sans" font-size="32" font-weight="700" letter-spacing="-0.6" fill="#0B0B0C"><tspan fill="#1E9E5A">Green</tspan> means safe to ship.</text>
-    <text x="56" y="298" class="sans" font-size="32" font-weight="700" letter-spacing="-0.6" fill="#0B0B0C"><tspan fill="#D63B2F">Red</tspan> names the reason.</text>
+    <text x="56" y="256" class="sans" font-size="31" font-weight="700" letter-spacing="-0.8" fill="#F3F3F1"><tspan fill="#6FD6A1">Green</tspan> means safe to ship.</text>
+    <text x="56" y="298" class="sans" font-size="31" font-weight="700" letter-spacing="-0.8" fill="#F3F3F1"><tspan fill="#F28B82">Red</tspan> names the reason.</text>
   </g>
 
-  <g id="toggle" class="sans" font-size="18" font-weight="600">
-    <rect x="836" y="52" width="316" height="48" rx="24" fill="#F2F2F3"/>
-    <rect id="thumb" x="840" y="56" width="150" height="40" rx="20" fill="#FFFFFF" stroke="#E6E6E8"/>
+  <g id="toggle" class="sans" font-size="18" font-weight="700">
+    <rect x="836.5" y="52.5" width="315" height="47" rx="23.5" fill="#0B0C0F" stroke="#23262C"/>
+    <rect id="thumb" x="840" y="56" width="150" height="40" rx="20" fill="#F3F3F1"/>
     <text id="lbl-today" x="915" y="82" text-anchor="middle">Today</text>
     <text id="lbl-proposed" x="1073" y="82" text-anchor="middle">Proposed</text>
   </g>
 
   <g id="pipeline" class="mono">
     <g id="shared">
-      <rect x="768" y="214" width="104" height="72" rx="10" fill="#0B0B0C"/>
-      <text x="782" y="246" font-size="20" font-weight="700" fill="#FFFFFF">gates</text>
-      <text x="782" y="270" font-size="15" fill="#A6A6AC">all pass</text>
-      <rect x="1060" y="224" width="92" height="52" rx="10" fill="#FFFFFF" stroke="#E6E6E8"/>
-      <text x="1074" y="256" font-size="20" font-weight="700" fill="#0B0B0C">merge</text>
+      <rect x="768" y="214" width="104" height="72" rx="10" fill="#F3F3F1"/>
+      <text x="782" y="246" font-size="20" font-weight="600" fill="#0B0C0F">gates</text>
+      <text x="782" y="270" class="sans" font-size="15" font-weight="500" fill="#55585F">all pass</text>
+      <path d="M760 218 V206 H772 M868 206 H880 V218 M880 282 V294 H868 M772 294 H760 V282" fill="none" stroke="#FFD843" stroke-width="2"/>
+      <rect x="1060.5" y="224.5" width="91" height="51" rx="10" fill="#14161A" stroke="#23262C"/>
+      <text x="1074" y="256" font-size="20" font-weight="600" fill="#F3F3F1">merge</text>
     </g>
 
     <g id="today">
-      <g fill="none" stroke="#CFCFD3" stroke-width="1.5">
+      <g fill="none" stroke="#30343B" stroke-width="1.5">
         <path d="M724 190 C746 190 746 250 768 250"/>
         <path d="M724 250 L768 250"/>
         <path d="M724 310 C746 310 746 250 768 250"/>
       </g>
-      <g fill="none" stroke="#D63B2F" stroke-width="1.5" stroke-dasharray="5 5" stroke-opacity="0.7">
+      <g fill="none" stroke="#F28B82" stroke-width="1.5" stroke-dasharray="5 5" stroke-opacity="0.7">
         <path d="M872 250 L904 250"/>
         <path d="M1028 250 L1060 250"/>
       </g>
-      <g fill="#FFFFFF" stroke="#E6E6E8">
-        <rect x="612" y="164" width="112" height="52" rx="10"/>
-        <rect x="612" y="224" width="112" height="52" rx="10"/>
-        <rect x="612" y="284" width="112" height="52" rx="10"/>
+      <g fill="#14161A" stroke="#23262C">
+        <rect x="612.5" y="164.5" width="111" height="51" rx="10"/>
+        <rect x="612.5" y="224.5" width="111" height="51" rx="10"/>
+        <rect x="612.5" y="284.5" width="111" height="51" rx="10"/>
       </g>
-      <g font-size="20" font-weight="700" fill="#0B0B0C">
+      <g font-size="20" font-weight="600" fill="#F3F3F1">
         <text x="626" y="196">lint</text>
         <text x="626" y="256">test</text>
         <text x="626" y="316">build</text>
       </g>
-      <rect x="904.75" y="214.75" width="122.5" height="70.5" rx="10" fill="#FFFFFF" stroke="#D63B2F" stroke-width="1.5" stroke-dasharray="5 4"/>
-      <text x="918" y="244" font-size="18" font-weight="700" fill="#0B0B0C">required?</text>
-      <text x="918" y="270" font-size="14" font-weight="700" letter-spacing="1.1" fill="#D63B2F">NOT SET</text>
+      <rect x="904.5" y="214.5" width="123" height="71" rx="10" fill="#14161A"/>
+      <rect x="904.5" y="214.5" width="123" height="71" rx="10" fill="url(#zebra)" stroke="#F28B82" stroke-opacity="0.7" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="918" y="244" font-size="18" font-weight="600" fill="#F3F3F1">required?</text>
+      <circle cx="921" cy="264" r="3" fill="#F28B82"/>
+      <text x="930" y="269" class="sans" font-size="14" font-weight="700" fill="#F28B82">Not set</text>
     </g>
 
     <g id="proposed">
-      <g fill="none" stroke="#1E9E5A" stroke-width="1.5" stroke-opacity="0.6">
+      <g fill="none" stroke="#6FD6A1" stroke-width="1.5" stroke-opacity="0.55">
         <path d="M724 190 C746 190 746 250 768 250"/>
         <path d="M724 310 C746 310 746 250 768 250"/>
         <path d="M872 250 L904 250"/>
         <path d="M1028 250 L1060 250"/>
       </g>
-      <path d="M724 250 L768 250" fill="none" stroke="#CFCFD3" stroke-width="1.5"/>
-      <rect x="612.75" y="164.75" width="110.5" height="50.5" rx="10" fill="#EEF9F2" stroke="#1E9E5A" stroke-width="1.5"/>
-      <rect x="612.75" y="224.75" width="110.5" height="50.5" rx="10" fill="#FFF6E5" stroke="#C77700" stroke-width="1.5"/>
-      <rect x="612.75" y="284.75" width="110.5" height="50.5" rx="10" fill="#EEF9F2" stroke="#1E9E5A" stroke-width="1.5"/>
-      <g font-size="20" font-weight="700" fill="#0B0B0C">
+      <path d="M724 250 L768 250" fill="none" stroke="#30343B" stroke-width="1.5"/>
+      <g fill="#14161A">
+        <rect x="612.5" y="164.5" width="111" height="51" rx="10"/>
+        <rect x="612.5" y="224.5" width="111" height="51" rx="10"/>
+        <rect x="612.5" y="284.5" width="111" height="51" rx="10"/>
+        <rect x="904.5" y="214.5" width="123" height="71" rx="10"/>
+      </g>
+      <g stroke-opacity="0.6">
+        <rect x="612.5" y="164.5" width="111" height="51" rx="10" fill="url(#new-tint)" stroke="#6FD6A1"/>
+        <rect x="612.5" y="224.5" width="111" height="51" rx="10" fill="url(#changed-tint)" stroke="#8AB4F8"/>
+        <rect x="612.5" y="284.5" width="111" height="51" rx="10" fill="url(#new-tint)" stroke="#6FD6A1"/>
+        <rect x="904.5" y="214.5" width="123" height="71" rx="10" fill="url(#new-tint)" stroke="#6FD6A1"/>
+      </g>
+      <g font-size="20" font-weight="600" fill="#F3F3F1">
         <text x="626" y="196">static</text>
         <text x="626" y="256">test</text>
         <text x="626" y="316">build</text>
       </g>
-      <rect x="904.75" y="214.75" width="122.5" height="70.5" rx="10" fill="#EEF9F2" stroke="#1E9E5A" stroke-width="1.5"/>
-      <text x="918" y="244" font-size="18" font-weight="700" fill="#0B0B0C">ruleset</text>
-      <text x="918" y="270" font-size="14" font-weight="700" letter-spacing="1.1" fill="#1E9E5A">REQUIRED</text>
+      <text x="918" y="244" font-size="18" font-weight="600" fill="#F3F3F1">ruleset</text>
+      <circle cx="921" cy="264" r="3" fill="#6FD6A1"/>
+      <text x="930" y="269" class="sans" font-size="14" font-weight="700" fill="#6FD6A1">Required</text>
     </g>
 
-    <g fill="#A6A6AC">
-      <circle cx="768" cy="250" r="3"/>
-    </g>
+    <circle cx="768" cy="250" r="3" fill="#4A4F57"/>
 
-    <text x="612" y="370" font-size="16" fill="#8A8A90">docs/ci-lens.html · Today vs Proposed</text>
+    <text x="612" y="370" font-size="16" fill="#80848D">docs/ci-lens.html · Today vs Proposed</text>
   </g>
 </svg>

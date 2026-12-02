@@ -1,0 +1,786 @@
+{
+  "meta": {
+    "repo": "acme/storefront",
+    "base": "main@3f9a1c2",
+    "round": 2,
+    "runsPerMonth": 420,
+    "unit": "2 vCPU Linux minute",
+    "rate": 0.006,
+    "today": {
+      "seconds": 171,
+      "minutes": 9,
+      "cost": 23
+    }
+  },
+  "sections": [
+    {"id":"ship","title":"Ship and branches"},
+    {"id":"access","title":"Rules and access"},
+    {"id":"signals","title":"Signals and tools","intro":"Open a signal to see what it catches."},
+    {"id":"tests","title":"Tests"},
+    {"id":"runners","title":"Runners and speed","intro":"Monthly estimates use list rates, before fees, credits and included minutes."},
+    {"id":"upkeep","title":"Upkeep"}
+  ],
+  "decisions": [
+    {
+      "id": "branch-model",
+      "nodes": ["trigger","rules","merge"],
+      "section": "ship",
+      "title": "How do branches map to environments?",
+      "short": "Branch model",
+      "fact": "6 of the last 15 PRs merged into dev · gh pr list",
+      "view": "cards",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "env",
+          "picked": "env",
+          "options": [
+            {"id":"env","label":"environment branches","desc":"Merges into dev ship to staging; a pull request from dev to main promotes them to production.","link":{"label":"Learn more","url":"https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment"},"effect":{"nodes":{"merge":{"does":"dev → staging, main → prod"}}}},
+            {"id":"trunk","label":"trunk-based","desc":"Short branches merge into main and deploy to production without a staging branch.","link":{"label":"Learn more","url":"https://trunkbaseddevelopment.com/"},"note":"dev and its staging deploy go away. 6 of the last 15 pull requests went to dev.","effect":{"nodes":{"merge":{"does":"main → production"}}}},
+            {"id":"trunk-tags","label":"trunk + release tags","desc":"Changes merge into main and wait for a version tag to deploy to production.","link":{"label":"Learn more","url":"https://trunkbaseddevelopment.com/release-from-trunk/"},"effect":{"nodes":{"merge":{"does":"main → staging, tag → prod"}}}},
+            {"id":"gitflow","label":"GitFlow","desc":"Changes land in develop and ship through release branches, with hotfix branches for urgent fixes.","link":{"label":"Learn more","url":"https://nvie.com/posts/a-successful-git-branching-model/"},"effect":{"nodes":{"merge":{"does":"release/* → production"}}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pr-scope",
+      "section": "ship",
+      "title": "PR scope",
+      "short": "PR scope",
+      "fact": "Every PR runs all jobs · ci.yml:3-8",
+      "view": "row",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "all",
+          "today": "all",
+          "picked": "all",
+          "options": [
+            {"id":"all","label":"all jobs","desc":"Runs every job in the PR lane, regardless of which files change.","effect":{"nodes":{"plan":{"lane":"off"}},"edges":[["trigger","static"],["trigger","deps"],["trigger","migrations"],["trigger","api"],["trigger","webtest"],["trigger","webbuild"],["trigger","e2e"],["trigger","sast"],["trigger","perf"],["static","gates"],["deps","gates"],["migrations","gates"],["api","gates"],["webtest","gates"],["webbuild","gates"],["e2e","gates"],["sast","gates"],["perf","gates"],["gates","rules"],["rules","merge"]]}},
+            {"id":"affected","label":"affected jobs","desc":"Runs only jobs the plan selects and fails the gate if planning fails.","effect":{"nodes":{"plan":{"lane":"pr"}},"edges":[["trigger","plan"],["plan","static"],["plan","deps"],["plan","migrations"],["plan","api"],["plan","webtest"],["plan","webbuild"],["plan","e2e"],["plan","sast"],["plan","perf"],["static","gates"],["deps","gates"],["migrations","gates"],["api","gates"],["webtest","gates"],["webbuild","gates"],["e2e","gates"],["sast","gates"],["perf","gates"],["gates","rules"],["rules","merge"]]}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-stack",
+      "section": "signals",
+      "nodes": ["static"],
+      "title": "Which lint and format tools should run?",
+      "short": "Lint and format tools",
+      "fact": "ESLint and Prettier run on every PR · ci.yml:17-30",
+      "view": "cards",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "oxlint",
+          "today": "eslint",
+          "picked": "oxlint",
+          "options": [
+            {"id":"oxlint","label":"Oxlint + Oxfmt","desc":"Checks JavaScript and TypeScript with Oxlint, formats with Oxfmt and keeps Ruff for Python.","link":{"label":"Oxc tools","url":"https://oxc.rs/"},"effect":{"nodes":{"static":{"does":"Oxlint, Oxfmt, Ruff, actionlint"}}}},
+            {"id":"eslint","label":"ESLint + Prettier","desc":"Keeps ESLint project rules and Prettier formatting, and adds Ruff for Python.","link":{"label":"ESLint rules","url":"https://eslint.org/docs/latest/use/configure/rules"},"effect":{"nodes":{"static":{"does":"ESLint, Prettier, Ruff, actionlint"}}}},
+            {"id":"biome","label":"Biome","desc":"Uses Biome for web lint, project rules and formatting, and Ruff for Python.","link":{"label":"Biome lint rules","url":"https://biomejs.dev/linter/"},"effect":{"nodes":{"static":{"does":"Biome · Ruff · actionlint"}}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dependency-stack",
+      "section": "signals",
+      "nodes": ["deps"],
+      "title": "Lockfile and audit tools",
+      "short": "Lockfile & audit tools",
+      "fact": "uv checks the root lockfile · ci.yml:32-52",
+      "view": "row",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "uv-pip-audit",
+          "picked": "uv-pip-audit",
+          "options": [
+            {"id":"uv-pip-audit","label":"uv + pip-audit","desc":"Uses uv to check both lockfiles and pip-audit to scan their resolved packages.","link":{"label":"pip-audit docs","url":"https://github.com/pypa/pip-audit"},"effect":{"nodes":{"deps":{"does":"uv lock checks · pip-audit ×2"}}}},
+            {"id":"uv-osv","label":"uv + OSV-Scanner","desc":"Keeps uv for lockfile checks and compares resolved packages with the OSV database.","link":{"label":"OSV-Scanner docs","url":"https://google.github.io/osv-scanner/"},"effect":{"nodes":{"deps":{"does":"uv lock checks · OSV-Scanner ×2"}}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unit-tier",
+      "nodes": ["webtest"],
+      "section": "tests",
+      "title": "Web unit tests",
+      "short": "Web unit tests",
+      "fact": "Vitest took 87 s · run 9120457731",
+      "view": "row",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "pr",
+          "today": "pr",
+          "picked": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Keeps Vitest in the web test job and blocks merges when it fails.","effect":{"nodes":{"webtest":{"does":"Vitest + web smoke · every PR"}}}},
+            {"id":"nightly","label":"nightly","desc":"Moves the 87-second Vitest suite to a nightly run and keeps the web smoke check on PRs.","effect":{"nodes":{"webtest":{"does":"web smoke · every PR"}},"add":{"webtest":-87}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "api-tier",
+      "nodes": ["api"],
+      "section": "tests",
+      "title": "API tests",
+      "short": "API tests",
+      "fact": "Cached Pytest took 53 s · job timing ledger",
+      "view": "row",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "pr",
+          "today": "pr",
+          "picked": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Keeps Pytest in the API job and blocks merges when it fails.","effect":{"nodes":{"api":{"does":"Pytest + API smoke · every PR"}}}},
+            {"id":"nightly","label":"nightly","desc":"Moves the 53-second Pytest suite overnight and keeps the API smoke check on PRs.","effect":{"nodes":{"api":{"does":"API smoke · every PR"}},"add":{"api":-53}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e2e-tier",
+      "nodes": ["e2e"],
+      "section": "tests",
+      "title": "End-to-end tests",
+      "short": "E2E",
+      "fact": "No green Playwright run to time yet · gh run list --workflow e2e.yml",
+      "view": "row",
+      "learn": {"label":"What is E2E?","url":"https://playwright.dev/docs/intro"},
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "pr",
+          "today": "pr",
+          "picked": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Blocks the merge when a browser test fails.","note":"The browser suite has not been timed.","effect":{"nodes":{"e2e":{"lane":"pr","does":"Playwright · every PR"}}}},
+            {"id":"nightly","label":"nightly","desc":"Runs the browser suite overnight without blocking the merge.","note":"The suite has not been timed. Broken checkout could ship before the nightly run.","effect":{"nodes":{"e2e":{"lane":"other","does":"Playwright · nightly"}}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "deploy-trigger",
+      "nodes": ["merge"],
+      "section": "ship",
+      "title": "What starts a deploy?",
+      "short": "Deploy starts on",
+      "fact": "Branch pushes start deploys · deploy.yml:3-11",
+      "view": "cards",
+      "learn": {"label":"Workflow triggers","url":"https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows"},
+      "round": 2,
+      "needs": ["branch-model"],
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "push",
+          "today": "push",
+          "options": [
+            {"id":"push","label":"branch push","desc":"Deploys staging from dev and production from main."},
+            {"id":"tag","label":"version tag","desc":"Deploys the tagged commit to production.","note":"Production waits for a tag; deploy.yml needs a new trigger."},
+            {"id":"release","label":"GitHub release","desc":"Deploys when someone publishes a release on GitHub.","link":{"label":"About releases","url":"https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases"}},
+            {"id":"manual","label":"manual run","desc":"Waits for someone to start the deploy workflow.","link":{"label":"Run a workflow by hand","url":"https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/manually-running-a-workflow"},"note":"Staging no longer follows dev automatically."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "merge-method",
+      "nodes": ["merge"],
+      "section": "ship",
+      "title": "Merge method on dev",
+      "short": "Merge on dev",
+      "fact": "28 of the last 30 dev merges were squash merges · gh pr list",
+      "view": "row",
+      "learn": {"label":"Learn more","url":"https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github"},
+      "round": 2,
+      "needs": ["branch-model"],
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "squash",
+          "today": "squash",
+          "options": [
+            {"id":"squash","label":"squash","desc":"Combines the pull request into one commit on dev."},
+            {"id":"merge","label":"merge commit","desc":"Keeps every commit and joins the branches with a merge commit."},
+            {"id":"rebase","label":"rebase","desc":"Replays each commit on dev without a merge commit."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bypass",
+      "nodes": ["rules"],
+      "section": "access",
+      "title": "Ruleset bypass actors",
+      "short": "Bypass",
+      "fact": "2 bots pushed to dev · git log -n 200 dev",
+      "view": "checks",
+      "learn": {"label":"What is a bypass?","url":"https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets"},
+      "round": 2,
+      "needs": ["branch-model"],
+      "parts": [
+        {
+          "id": "pick",
+          "multi": true,
+          "rec": null,
+          "options": [
+            {"id":"none","label":"no one","alone":true,"desc":"Require pull requests from everyone, including admins and bots."},
+            {"id":"renovate","label":"renovate[bot]","desc":"Allow Renovate to push lockfile fixes directly to dev."},
+            {"id":"actions","label":"github-actions[bot]","desc":"Allow the nightly catalog sync to push directly to dev."},
+            {"id":"admins","label":"repository admins","desc":"Allow admins to merge without passing checks in an emergency."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "approvals",
+      "nodes": ["rules"],
+      "section": "access",
+      "title": "Approvals before merge",
+      "short": "Approvals",
+      "fact": "No ruleset requires reviews · gh api repos/acme/storefront/rulesets",
+      "view": "row",
+      "learn": {"label":"Learn more","url":"https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-a-pull-request-before-merging"},
+      "round": 2,
+      "needs": ["branch-model"],
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "one",
+          "today": "zero",
+          "options": [
+            {"id":"zero","label":"none","desc":"Lets a pull request merge as soon as its checks pass.","note":"A change can merge without review."},
+            {"id":"one","label":"1 review","desc":"Requires approval from one other person."},
+            {"id":"two","label":"2 reviews","desc":"Requires approval from two other people.","note":"On a team of four, two people away can hold up a merge."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lint-rules",
+      "nodes": ["static"],
+      "section": "signals",
+      "title": "Which Oxlint rules fit this project?",
+      "short": "Lint rules",
+      "fact": "The storefront uses Next.js · web/package.json",
+      "view": "cards",
+      "round": 2,
+      "needs": ["style-stack"],
+      "parts": [{
+        "id": "pick",
+        "rec": "golden-ox",
+        "options": [
+          {"id":"golden-ox","label":"Golden Ox","desc":"Our strict rules check React, Next.js, tests and Turborepo layout.","link":{"label":"BigShotPictures · GitHub","url":"https://github.com/BigShotPictures/golden-ox"}},
+          {"id":"cloudflare","label":"Cloudflare oxlint-config","desc":"Checks type safety, promise handling and type-only imports.","link":{"label":"Cloudflare · GitHub","url":"https://github.com/cloudflare/oxlint-config"}},
+          {"id":"landmines","label":"Landmines","desc":"Flags tests that hide failures with mocks, fixed waits or retries.","link":{"label":"Interfere · GitHub","url":"https://github.com/Interfere-inc/landmines"}},
+          {"id":"anti-slop","label":"Anti-Slop","desc":"Copy and maintain custom TypeScript rules when Cloudflare's preset does not cover what you need.","link":{"label":"dmmulroy · GitHub","url":"https://github.com/dmmulroy/anti-slop"}},
+          {"id":"built-in","label":"Built-in rules only","desc":"Use Oxlint without an extra rule set."}
+        ]
+      }]
+    },
+    {
+      "id": "sig-lint",
+      "nodes": ["static"],
+      "section": "signals",
+      "title": "Lint",
+      "short": "Lint",
+      "fact": "ESLint warnings pass today · ci.yml:17-30",
+      "view": "signal",
+      "verdict": "weak",
+      "catches": "Code that runs but is likely wrong, such as an unused variable or a missing await.",
+      "round": 2,
+      "needs": ["style-stack"],
+      "parts": [
+        {
+          "id": "runs",
+          "rec": "pr",
+          "today": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Runs on every pull request and blocks the merge when it fails."},
+            {"id":"main","label":"main","desc":"Reports failures after the change merges."},
+            {"id":"nightly","label":"nightly","desc":"Reports lint failures the next morning."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sig-types",
+      "nodes": ["webbuild"],
+      "section": "signals",
+      "title": "Types",
+      "short": "Types",
+      "fact": "TypeScript passes in strict mode · web/tsconfig.json:4",
+      "view": "signal",
+      "verdict": "strong",
+      "fold": true,
+      "catches": "Using a value as the wrong type, such as passing text where a number is expected.",
+      "round": 2,
+      "needs": ["style-stack"],
+      "parts": [
+        {
+          "id": "runs",
+          "rec": "pr",
+          "today": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Runs on every pull request and blocks the merge when it fails."},
+            {"id":"main","label":"main","desc":"Reports failures after the change merges."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sig-format",
+      "nodes": ["static"],
+      "section": "signals",
+      "title": "Formatting",
+      "short": "Formatting",
+      "fact": "Prettier passes on every PR · package.json:14",
+      "view": "signal",
+      "verdict": "strong",
+      "fold": true,
+      "catches": "Style differences such as quotes or line breaks that make a diff harder to read.",
+      "round": 2,
+      "needs": ["style-stack"],
+      "parts": [
+        {
+          "id": "runs",
+          "rec": "pr",
+          "today": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Runs on every pull request and blocks the merge when it fails."},
+            {"id":"main","label":"main","desc":"Reports failures after the change merges."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sig-workflows",
+      "nodes": ["static"],
+      "section": "signals",
+      "title": "Workflow files",
+      "short": "Workflow files",
+      "fact": "actionlint is installed with curl | bash · ci.yml:24",
+      "view": "signal",
+      "verdict": "weak",
+      "catches": "Broken workflow expressions or unquoted inputs in a shell step.",
+      "round": 2,
+      "needs": ["pr-scope"],
+      "parts": [
+        {
+          "id": "runs",
+          "rec": "pr",
+          "today": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Runs on every pull request and blocks the merge when it fails."},
+            {"id":"main","label":"main","desc":"Reports failures after the change merges."}
+          ]
+        },
+        {
+          "id": "starts",
+          "rec": "fix",
+          "options": [
+            {"id":"fix","label":"fix 3","desc":"The 3 findings today are fixed in the same change that adds the gate."},
+            {"id":"baseline","label":"baseline 3","desc":"Records the 3 current findings so only new ones fail the gate."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sig-secrets",
+      "nodes": ["static"],
+      "section": "signals",
+      "title": "Secrets",
+      "short": "Secrets",
+      "fact": "Gitleaks has no CI step · .github/workflows",
+      "view": "signal",
+      "verdict": "missing",
+      "catches": "A password or API key that someone commits by mistake. Once it is pushed, it stays in the history, and the key must be replaced.",
+      "round": 2,
+      "needs": ["pr-scope"],
+      "parts": [
+        {
+          "id": "runs",
+          "rec": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Scans every pull request and blocks the merge on a new secret."},
+            {"id":"nightly","label":"nightly","desc":"Flags secrets overnight, after they reach main."}
+          ]
+        },
+        {
+          "id": "starts",
+          "rec": "baseline",
+          "options": [
+            {"id":"baseline","label":"allow 2","desc":"Ignores two revoked test keys but blocks new secrets."},
+            {"id":"fix","label":"fix all","desc":"Rewrites history to remove both revoked keys before the gate goes live."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sig-sast",
+      "nodes": ["sast"],
+      "section": "signals",
+      "title": "Unsafe code",
+      "short": "SAST",
+      "fact": "No source scanner · .github/workflows",
+      "view": "signal",
+      "verdict": "missing",
+      "catches": "Code that lets user input reach a dangerous place, such as a SQL query built from a string, or a shell command with a file name in it.",
+      "round": 2,
+      "needs": ["pr-scope"],
+      "parts": [
+        {
+          "id": "tool",
+          "rec": "semgrep",
+          "options": [
+            {"id":"semgrep","label":"Semgrep CE","desc":"Finds known unsafe patterns in Python and TypeScript.","link":{"label":"semgrep.dev/docs","url":"https://semgrep.dev/docs/"}},
+            {"id":"codeql","label":"CodeQL","desc":"Follows data through the code to catch more issues at the cost of several minutes per run.","link":{"label":"CodeQL docs","url":"https://codeql.github.com/docs/"}},
+            {"id":"bandit","label":"Bandit","desc":"Checks the Python code only, for common security mistakes.","link":{"label":"Bandit docs","url":"https://bandit.readthedocs.io/en/latest/"}}
+          ]
+        },
+        {
+          "id": "runs",
+          "rec": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Scans every pull request and blocks the merge on a new finding.","effect":{"nodes":{"sast":{"lane":"pr","does":"source scan · every PR"}}}},
+            {"id":"nightly","label":"nightly","desc":"Files issues from the overnight scan instead of blocking merges.","note":"Unsafe code can ship before the scan flags it.","effect":{"nodes":{"sast":{"lane":"other","does":"source scan · nightly"}}}}
+          ]
+        },
+        {
+          "id": "starts",
+          "rec": "new",
+          "options": [
+            {"id":"new","label":"baseline 14","desc":"Records 14 existing findings so only new ones fail the gate.","link":{"label":"What is a baseline?","url":"https://semgrep.dev/docs/semgrep-ci/ci-environment-variables#semgrep_baseline_ref"}},
+            {"id":"all","label":"fix 14","desc":"Fixes all 14 findings before turning on the gate."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sig-deps",
+      "nodes": ["deps"],
+      "section": "signals",
+      "title": "Known CVEs",
+      "short": "Known CVEs",
+      "fact": "pip-audit misses the root Python lockfile · ci.yml:32-52",
+      "view": "signal",
+      "verdict": "weak",
+      "catches": "A package with a known security hole, listed in a public advisory database.",
+      "round": 2,
+      "needs": ["dependency-stack"],
+      "parts": [
+        {
+          "id": "runs",
+          "rec": "pr",
+          "today": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Audits every pull request and blocks the merge on a known CVE."},
+            {"id":"nightly","label":"nightly","desc":"Files issues for new advisories from the overnight audit."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sig-migrations",
+      "nodes": ["migrations"],
+      "section": "signals",
+      "title": "Migrations",
+      "short": "Migrations",
+      "fact": "CI greps for Alembic migrations · ci.yml:54-68",
+      "view": "signal",
+      "verdict": "weak",
+      "catches": "Migrations that fail on an empty database or leave tables out of sync with the models.",
+      "round": 2,
+      "needs": ["pr-scope","api-tier"],
+      "parts": [
+        {
+          "id": "runs",
+          "rec": "pr",
+          "today": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Runs on every pull request and blocks the merge when it fails."},
+            {"id":"main","label":"main","desc":"Reports failures after the change merges."}
+          ]
+        },
+        {
+          "id": "starts",
+          "rec": "alembic",
+          "today": "guard",
+          "options": [
+            {"id":"alembic","label":"upgrade + check","desc":"Runs every migration on empty Postgres, then checks that tables match the models.","link":{"label":"alembic check","url":"https://alembic.sqlalchemy.org/en/latest/autogenerate.html"},"effect":{"nodes":{"migrations":{"does":"empty Postgres · upgrade · check","seconds":36}}}},
+            {"id":"guard","label":"grep guard","desc":"Looks for operations like drop_table without running the migrations.","effect":{"nodes":{"migrations":{"does":"guard only, no database","seconds":5}}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sig-lockfiles",
+      "nodes": ["deps"],
+      "section": "signals",
+      "title": "Lockfile freshness",
+      "short": "Lockfile freshness",
+      "fact": "uv checks the root Python lockfile · ci.yml:32-52",
+      "view": "signal",
+      "verdict": "strong",
+      "fold": true,
+      "catches": "A dependency list that no longer matches the versions the build installs.",
+      "round": 2,
+      "needs": ["dependency-stack"],
+      "parts": [
+        {
+          "id": "runs",
+          "rec": "pr",
+          "today": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Blocks merges when the root uv lockfile is out of date.","link":{"label":"uv lock checks","url":"https://docs.astral.sh/uv/concepts/projects/sync/"}},
+            {"id":"main","label":"main","desc":"Reports stale lockfiles after the merge."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sig-perf",
+      "nodes": ["perf"],
+      "section": "signals",
+      "title": "Page speed",
+      "short": "Page speed",
+      "fact": "Lighthouse CI has no workflow · .github/workflows",
+      "view": "signal",
+      "verdict": "missing",
+      "catches": "A change that makes a page slow to load, such as a large image or a heavy library, that no test notices.",
+      "round": 2,
+      "needs": ["pr-scope","e2e-tier"],
+      "parts": [
+        {
+          "id": "runs",
+          "rec": "nightly",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Runs on every pull request and blocks the merge when a page gets slower.","note":"With Lighthouse, this adds about 3 runner minutes to every pull request.","effect":{"nodes":{"perf":{"lane":"pr","does":"page speed budget · every PR"}}}},
+            {"id":"nightly","label":"nightly","desc":"Files an issue if the overnight run finds a slower page.","effect":{"nodes":{"perf":{"lane":"other","does":"page speed budget · nightly"}}}}
+          ]
+        },
+        {
+          "id": "starts",
+          "rec": "today-scores",
+          "options": [
+            {"id":"today-scores","label":"current scores","desc":"Flags a score drop from today's baseline."},
+            {"id":"target","label":"Web Vitals target","desc":"Sets a fixed target that four of the five pages miss today.","link":{"label":"Core Web Vitals","url":"https://web.dev/articles/vitals"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "coverage",
+      "nodes": ["api","webtest","gates"],
+      "section": "tests",
+      "title": "Coverage floor",
+      "short": "Coverage",
+      "fact": "coverage is reported, not enforced · codecov.yml has no target",
+      "view": "row",
+      "round": 2,
+      "needs": ["unit-tier","api-tier"],
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "changed",
+          "today": "none",
+          "options": [
+            {"id":"none","label":"no floor","desc":"Reports coverage on the pull request without blocking merges.","note":"Coverage fell from 71% to 64% this year."},
+            {"id":"changed","label":"changed lines 80%","desc":"a pull request fails when a test runs fewer than 80% of its new lines.","link":{"label":"Learn more","url":"https://diff-cover.readthedocs.io/en/latest/"}},
+            {"id":"global","label":"global 70%","desc":"Blocks merges below 70% coverage across the project.","note":"Every pull request fails until coverage rises from 64% to 70%."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "runners",
+      "section": "runners",
+      "title": "Where do the jobs run?",
+      "short": "Runners",
+      "fact": "420 PR runs/month · gh run list (no fees, credits or included minutes)",
+      "view": "cards",
+      "round": 2,
+      "needs": ["pr-scope","unit-tier","api-tier","e2e-tier"],
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "github",
+          "today": "github",
+          "options": [
+            {"id":"github","label":"GitHub-hosted","desc":"Keeps GitHub's machines with no new setup or third-party access.","meta":"US$0.006 a min · ≈ US$28 a mo","link":{"label":"docs.github.com","url":"https://docs.github.com/en/billing/reference/actions-runner-pricing"},"effect":{"rate":0.006}},
+            {"id":"blacksmith","label":"Blacksmith","desc":"Moves jobs to Blacksmith's machines by changing one runner label per job.","meta":"US$0.004 a min · ≈ US$18 a mo","link":{"label":"blacksmith.sh","url":"https://www.blacksmith.sh/pricing"},"effect":{"rate":0.004,"unmeasured":true}},
+            {"id":"depot","label":"Depot","desc":"Moves jobs to Depot's machines with a shared Docker build cache.","meta":"US$0.006 a min · ≈ US$28 a mo at that rate","link":{"label":"depot.dev","url":"https://depot.dev/pricing"},"effect":{"rate":0.006,"unmeasured":true}},
+            {"id":"namespace","label":"Namespace","desc":"Uses a prepaid 2 vCPU runner with 4 GB of memory.","meta":"US$0.002 a min · ≈ US$9 a mo at that rate","link":{"label":"namespace.so","url":"https://namespace.so/pricing.md"},"effect":{"rate":0.002,"unmeasured":true}},
+            {"id":"warpbuild","label":"WarpBuild","desc":"Runs on its own machines, or in your AWS, GCP or Azure account at a lower rate.","meta":"US$0.004 a min · ≈ US$18 a mo","link":{"label":"warpbuild.com","url":"https://www.warpbuild.com/pricing"},"effect":{"rate":0.004,"unmeasured":true}},
+            {"id":"ubicloud","label":"Ubicloud","desc":"Uses Ubicloud's standard runners instead of the premium runners enabled on new accounts.","meta":"US$0.00125 a min · ≈ US$6 a mo","link":{"label":"ubicloud.com","url":"https://www.ubicloud.com/docs/about/pricing#github-actions"},"effect":{"rate":0.00125,"unmeasured":true}},
+            {"id":"self","label":"your own machines","desc":"You run the machines, pay the cloud bill and keep each run isolated.","meta":"No listed rate · monthly cost not priced","link":{"label":"Learn more","url":"https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/about-self-hosted-runners"},"note":"Someone on the team patches the machines and cleans them between runs.","effect":{"rate":null,"unmeasured":true}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "webtest-size",
+      "nodes": ["webtest"],
+      "section": "runners",
+      "title": "Runner size for web-test",
+      "short": "web-test runner",
+      "fact": "Vitest took 87 s on 2 cores · run 9120457731",
+      "view": "row",
+      "learn": {"label":"Larger runners","url":"https://docs.github.com/en/actions/using-github-hosted-runners/using-larger-runners/about-larger-runners"},
+      "round": 2,
+      "needs": ["unit-tier"],
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "four",
+          "options": [
+            {"id":"four","label":"4-core","desc":"Doubles the cores and per-minute cost without assuming a speedup.","effect":{"nodes":{"webtest":{"perMinute":2}}}},
+            {"id":"two","label":"2-core","desc":"Halves the per-minute cost without assuming a timing change.","effect":{"nodes":{"webtest":{"perMinute":1}}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "time-target",
+      "nodes": ["gates"],
+      "section": "runners",
+      "title": "Time target for the PR gate",
+      "short": "Time target",
+      "fact": "The PR gate took 171 s · run 9120457731",
+      "view": "row",
+      "optional": true,
+      "round": 2,
+      "needs": ["pr-scope","unit-tier","api-tier","e2e-tier"],
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "fast",
+          "options": [
+            {"id":"fast","label":"as fast as possible","desc":"Reports the timing without setting a target."},
+            {"id":"t2","label":"2 min","desc":"Checks the proposal against 2 minutes without blocking merges."},
+            {"id":"t3","label":"3 min","desc":"Checks the proposal against 3 minutes without blocking merges."},
+            {"id":"t5","label":"5 min","desc":"Checks the proposal against 5 minutes without blocking merges."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dep-updates",
+      "nodes": ["trigger"],
+      "section": "upkeep",
+      "title": "Dependency updates",
+      "short": "Dependency updates",
+      "fact": "Renovate opens one PR per package · renovate.json",
+      "view": "row",
+      "learn": {"label":"Learn more","url":"https://docs.renovatebot.com/noise-reduction/"},
+      "round": 2,
+      "needs": ["dependency-stack"],
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "grouped",
+          "today": "each",
+          "options": [
+            {"id":"grouped","label":"weekly groups","desc":"Renovate puts the week's updates in one pull request per ecosystem."},
+            {"id":"each","label":"one per package","desc":"Opens a separate pull request for each update."},
+            {"id":"dependabot","label":"Dependabot","desc":"Replaces Renovate with GitHub's updater, which has fewer grouping rules.","link":{"label":"About Dependabot","url":"https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/about-dependabot-version-updates"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "node-version",
+      "nodes": ["webtest","webbuild","e2e"],
+      "section": "upkeep",
+      "title": "Node version in CI",
+      "short": "Node version",
+      "fact": ".nvmrc pins 24.22.3 · setup-node reads it in all 3 web jobs",
+      "view": "row",
+      "fold": true,
+      "round": 2,
+      "needs": ["unit-tier","e2e-tier"],
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "nvmrc",
+          "today": "nvmrc",
+          "options": [
+            {"id":"nvmrc","label":"from .nvmrc","desc":"CI uses the same Node version as developers, from one file.","link":{"label":"setup-node","url":"https://github.com/actions/setup-node#readme"}},
+            {"id":"matrix","label":"two Node versions","desc":"Runs web jobs on Node 24.22.3 and 26, doubling their runner minutes."}
+          ]
+        }
+      ]
+    }
+  ],
+  "opens": [
+    {"title":"Lint rule adoption","hangs":"The selected rule set determines which findings need a fix."},
+    {"title":"Nightly E2E failure policy","hangs":"End-to-end tests run nightly instead of on PRs.","when":{"decision":"e2e-tier","part":"pick","option":"nightly"}},
+    {"title":"Manual deploy operators","hangs":"A manual deploy needs someone allowed to start it.","when":{"decision":"deploy-trigger","part":"pick","option":"manual"}}
+  ],
+  "settled": [
+    {"title":"gates is the only required check","fact":"ci-design.md rule: one required check per ruleset. ci.yml:141-160 already builds it."},
+    {"title":"Merge commit only into main","fact":"ci-design.md rule: environment branches promote with a merge commit, or dev and main drift apart."},
+    {"title":"Actions pinned by commit SHA","fact":"ci-design.md rule: a third-party action pins a full SHA. 4 of 11 uses: lines pin a tag today."},
+    {"title":"No merge queue","fact":"GET /orgs/acme: private repo on the Team plan. Merge queue needs Enterprise Cloud."},
+    {"title":"Read-only token by default","fact":"ci.yml:12 sets permissions: contents: read. The ci-design.md rule keeps it."}
+  ],
+  "pipeline": {
+    "columns": [
+      {"id":"trigger","label":"Trigger"},
+      {"id":"scope","label":"Scope"},
+      {"id":"jobs","label":"Jobs · every PR"},
+      {"id":"gate","label":"Gate"},
+      {"id":"rules","label":"Rulesets"},
+      {"id":"merge","label":"Merge"}
+    ],
+    "nodes": [
+      {"id":"trigger","col":"trigger","kind":"trigger","name":"pull_request","does":"every PR into dev or main"},
+      {"id":"plan","col":"scope","lane":"off","change":"new","name":"plan","does":"select affected jobs","seconds":8},
+      {"id":"static","col":"jobs","change":"new","name":"static","does":"Oxlint, Oxfmt, Ruff, actionlint","seconds":null},
+      {"id":"deps","col":"jobs","change":"changed","name":"dependencies","does":"uv lock checks · pip-audit ×2","seconds":29},
+      {"id":"migrations","col":"jobs","change":"changed","name":"migrations","does":"empty Postgres · upgrade · check","seconds":36},
+      {"id":"api","col":"jobs","change":"changed","name":"api-tests","does":"Pytest + API smoke · every PR","seconds":63},
+      {"id":"webtest","col":"jobs","change":"new","name":"web-test","does":"Vitest + web smoke · every PR","seconds":102,"perMinute":2},
+      {"id":"webbuild","col":"jobs","change":"new","name":"web-build","does":"tsc · next build","seconds":60},
+      {"id":"e2e","col":"jobs","name":"e2e","does":"Playwright · every PR","seconds":null},
+      {"id":"sast","col":"jobs","change":"new","name":"sast","does":"source scan · every PR","seconds":45},
+      {"id":"perf","col":"jobs","change":"new","lane":"other","name":"page-speed","does":"page speed budget · nightly","seconds":140},
+      {"id":"gates","col":"gate","kind":"gate","change":"changed","name":"gates","does":"main only from dev · all pass"},
+      {"id":"rules","col":"rules","change":"new","name":"rulesets","does":"dev + main require gates"},
+      {"id":"merge","col":"merge","change":"changed","name":"merge","does":"dev → staging, main → prod"}
+    ],
+    "edges": [
+      ["trigger","static"],
+      ["trigger","deps"],
+      ["trigger","migrations"],
+      ["trigger","api"],
+      ["trigger","webtest"],
+      ["trigger","webbuild"],
+      ["trigger","e2e"],
+      ["trigger","sast"],
+      ["trigger","perf"],
+      ["static","gates"],
+      ["deps","gates"],
+      ["migrations","gates"],
+      ["api","gates"],
+      ["webtest","gates"],
+      ["webbuild","gates"],
+      ["e2e","gates"],
+      ["sast","gates"],
+      ["perf","gates"],
+      ["gates","rules"],
+      ["rules","merge"]
+    ]
+  }
+}

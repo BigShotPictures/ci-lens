@@ -13,6 +13,10 @@ A signal is strong only when it fails on the first defect:
 - Test jobs fail when zero tests ran but tests were expected.
 - Installs are frozen or locked, so a drifted lockfile fails.
 - Nothing ends in `|| true`, `continue-on-error`, or a warn-only mode.
+- The same commit gives the same result. The tool, its version, and its config are pinned, and the check reads nothing that changes by itself: no live feed, no network call, no clock, no random order.
+- The check does real work. It reads a known number of files or runs a known number of tests, the number is not zero, and its config turns on rules. A tool that prints no count, and a result that comes from a cache, can still be strong.
+
+A check that a model decides, such as an AI code review, is never a gate signal: the same commit can get two results. Record it in the ledger, and keep it advisory. When a model review repeats one comment, the Project rules signal turns that comment into a rule.
 
 ## Code
 
@@ -24,6 +28,10 @@ A signal is strong only when it fails on the first defect:
 | Types | type errors that tests miss | `tsc --noEmit` strict, mypy/pyright strict, `cargo check` |
 | Build | code that compiles in dev but not in production mode | the production build command, warnings as errors |
 | Dead code | unused files, exports, and dependencies that hide real changes | Fallow, Knip, deptry, cargo-machete, `staticcheck` (U1000), `deadcode` (golang.org/x/tools/cmd/deadcode) |
+| Suppressions | a defect hidden behind `any`, `@ts-ignore`, `eslint-disable`, `# type: ignore`, `# noqa`, or `//nolint` | typescript-eslint `no-explicit-any` and `ban-ts-comment`, ESLint `--report-unused-disable-directives`, mypy `warn_unused_ignores`, Ruff `RUF100`, golangci-lint `nolintlint` |
+| Architecture | an import that crosses a layer or package boundary, circular imports | dependency-cruiser, eslint-plugin-boundaries, Nx `enforce-module-boundaries`, madge `--circular`, import-linter, golangci-lint `depguard` |
+| Complexity and size | functions and files too large to review or test | ESLint `complexity` and `max-lines-per-function`, Biome `noExcessiveCognitiveComplexity`, Ruff `C901`, clippy `too_many_lines`, golangci-lint `gocognit` and `funlen` |
+| Project rules | a defect pattern from this codebase's own history that comes back | ast-grep, Semgrep custom rules, ESLint `no-restricted-syntax` and `no-restricted-imports`, Ruff `TID251` (banned API), clippy `disallowed-methods`, golangci-lint `forbidigo` |
 | Generated artifacts | stale codegen, ORM types, or API clients | regenerate, then `git status --porcelain -- <generated paths>` must print nothing (`git diff --exit-code` misses new untracked files and fails on unrelated local changes) |
 
 ## Tests: every kind the codebase exposes
@@ -65,20 +73,25 @@ These decide whether green actually means safe.
 |---|---|
 | Aggregate gate fails closed | a job that passes by being skipped or cancelled |
 | Gate is required by a ruleset | a red PR that still merges |
+| Required check always reports | a PR or merge queue entry that waits forever because the gate workflow did not start (a `paths` filter, no `merge_group` trigger) |
+| Required check names its source | a green `gates` status that another app or token wrote |
 | No bypass, no direct push | a change that reaches the branch without CI |
 | Affected-only plans fail closed | a planning bug that skips a job that should run |
 | Deploy waits on the gate | a deploy of code that never passed CI |
 | Environment branch rules | a deploy from an unreviewed branch |
 | Local parity | "passes on my machine" because CI runs other commands |
 
-## Speed
+## Speed and cost
 
-Speed is a signal too: a slow gate trains people to bypass it.
+Speed is a signal too: a slow gate trains people to bypass it. Cost is the other half: runner minutes are the price of each signal.
 
 | Signal | Lever |
 |---|---|
 | Critical path | parallel jobs, split the longest job, shard E2E |
-| Install cost | caches keyed on lockfiles; one install per job beats an artifact hop when the cached install takes seconds |
+| Install cost | caches keyed on lockfiles; one install per job |
 | Runner size | more cores for parallel test runners and builds |
-| Repeated work | build once and share the artifact when the build is expensive |
+| Repeated work | build once and restore the output from a cache when the build is expensive |
 | Cancelled runs | `concurrency` with `cancel-in-progress` per PR ref |
+| Runner minutes | group gates that share setup; use a larger runner only where it cuts the critical path; skip jobs that a plan job proves unaffected |
+| Wasted minutes | cancel superseded runs; fix flakes, so no one re-runs; give every job a timeout |
+| Artifact storage | no upload to GitHub: a failure is read in the log and the job summary |

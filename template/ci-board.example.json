@@ -1,0 +1,206 @@
+{
+  "meta": {
+    "repo": "acme/storefront",
+    "base": "main@3f9a1c2",
+    "round": 1,
+    "runsPerMonth": 420,
+    "unit": "2 vCPU Linux minute",
+    "rate": 0.006,
+    "today": { "seconds": 171, "minutes": 9, "cost": 23 }
+  },
+  "sections": [
+    {"id":"ship","title":"Ship and branches"},
+    {"id":"signals","title":"Tool stack"},
+    {"id":"tests","title":"Tests"}
+  ],
+  "decisions": [
+    {
+      "id": "branch-model",
+      "nodes": ["trigger","rules","merge"],
+      "section": "ship",
+      "title": "How do branches map to environments?",
+      "short": "Branch model",
+      "fact": "6 of the last 15 PRs merged into dev · gh pr list",
+      "view": "cards",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "env",
+          "options": [
+            {"id":"env","label":"environment branches","desc":"Merges into dev ship to staging; a pull request from dev to main promotes them to production.","link":{"label":"Learn more","url":"https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment"},"effect":{"nodes":{"merge":{"does":"dev → staging, main → prod"}}}},
+            {"id":"trunk","label":"trunk-based","desc":"Short branches merge into main and deploy to production without a staging branch.","link":{"label":"Learn more","url":"https://trunkbaseddevelopment.com/"},"note":"dev and its staging deploy go away. 6 of the last 15 pull requests went to dev.","effect":{"nodes":{"merge":{"does":"main → production"}}}},
+            {"id":"trunk-tags","label":"trunk + release tags","desc":"Changes merge into main and wait for a version tag to deploy to production.","link":{"label":"Learn more","url":"https://trunkbaseddevelopment.com/release-from-trunk/"},"effect":{"nodes":{"merge":{"does":"main → staging, tag → prod"}}}},
+            {"id":"gitflow","label":"GitFlow","desc":"Changes land in develop and ship through release branches, with hotfix branches for urgent fixes.","link":{"label":"Learn more","url":"https://nvie.com/posts/a-successful-git-branching-model/"},"effect":{"nodes":{"merge":{"does":"release/* → production"}}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pr-scope",
+      "section": "ship",
+      "title": "PR scope",
+      "short": "PR scope",
+      "fact": "Every PR runs all jobs · ci.yml:3-8",
+      "view": "row",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "all",
+          "today": "all",
+          "options": [
+            {"id":"all","label":"all jobs","desc":"Runs every job in the PR lane, regardless of which files change.","effect":{"nodes":{"plan":{"lane":"off"}},"edges":[["trigger","static"],["trigger","deps"],["trigger","migrations"],["trigger","api"],["trigger","webtest"],["trigger","webbuild"],["trigger","e2e"],["trigger","sast"],["trigger","perf"],["static","gates"],["deps","gates"],["migrations","gates"],["api","gates"],["webtest","gates"],["webbuild","gates"],["e2e","gates"],["sast","gates"],["perf","gates"],["gates","rules"],["rules","merge"]]}},
+            {"id":"affected","label":"affected jobs","desc":"Runs only jobs the plan selects and fails the gate if planning fails.","effect":{"nodes":{"plan":{"lane":"pr"}},"edges":[["trigger","plan"],["plan","static"],["plan","deps"],["plan","migrations"],["plan","api"],["plan","webtest"],["plan","webbuild"],["plan","e2e"],["plan","sast"],["plan","perf"],["static","gates"],["deps","gates"],["migrations","gates"],["api","gates"],["webtest","gates"],["webbuild","gates"],["e2e","gates"],["sast","gates"],["perf","gates"],["gates","rules"],["rules","merge"]]}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-stack",
+      "section": "signals",
+      "nodes": ["static"],
+      "title": "Which lint and format tools should run?",
+      "short": "Lint and format tools",
+      "fact": "ESLint and Prettier run on every PR · ci.yml:17-30",
+      "view": "cards",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "oxlint",
+          "today": "eslint",
+          "options": [
+            {"id":"oxlint","label":"Oxlint + Oxfmt","desc":"Checks JavaScript and TypeScript with Oxlint, formats with Oxfmt and keeps Ruff for Python.","link":{"label":"Oxc tools","url":"https://oxc.rs/"},"effect":{"nodes":{"static":{"does":"Oxlint, Oxfmt, Ruff, actionlint"}}}},
+            {"id":"eslint","label":"ESLint + Prettier","desc":"Keeps ESLint project rules and Prettier formatting, and adds Ruff for Python.","link":{"label":"ESLint rules","url":"https://eslint.org/docs/latest/use/configure/rules"},"effect":{"nodes":{"static":{"does":"ESLint, Prettier, Ruff, actionlint"}}}},
+            {"id":"biome","label":"Biome","desc":"Uses Biome for web lint, project rules and formatting, and Ruff for Python.","link":{"label":"Biome lint rules","url":"https://biomejs.dev/linter/"},"effect":{"nodes":{"static":{"does":"Biome · Ruff · actionlint"}}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dependency-stack",
+      "section": "signals",
+      "nodes": ["deps"],
+      "title": "Lockfile and audit tools",
+      "short": "Lockfile & audit tools",
+      "fact": "uv checks the root lockfile · ci.yml:32-52",
+      "view": "row",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "uv-pip-audit",
+          "options": [
+            {"id":"uv-pip-audit","label":"uv + pip-audit","desc":"Uses uv to check both lockfiles and pip-audit to scan their resolved packages.","link":{"label":"pip-audit docs","url":"https://github.com/pypa/pip-audit"},"effect":{"nodes":{"deps":{"does":"uv lock checks · pip-audit ×2"}}}},
+            {"id":"uv-osv","label":"uv + OSV-Scanner","desc":"Keeps uv for lockfile checks and compares resolved packages with the OSV database.","link":{"label":"OSV-Scanner docs","url":"https://google.github.io/osv-scanner/"},"effect":{"nodes":{"deps":{"does":"uv lock checks · OSV-Scanner ×2"}}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unit-tier",
+      "nodes": ["webtest"],
+      "section": "tests",
+      "title": "Web unit tests",
+      "short": "Web unit tests",
+      "fact": "Vitest took 87 s · run 9120457731",
+      "view": "row",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "pr",
+          "today": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Keeps Vitest in the web test job and blocks merges when it fails.","effect":{"nodes":{"webtest":{"does":"Vitest + web smoke · every PR"}}}},
+            {"id":"nightly","label":"nightly","desc":"Moves the 87-second Vitest suite to a nightly run and keeps the web smoke check on PRs.","effect":{"nodes":{"webtest":{"does":"web smoke · every PR"}},"add":{"webtest":-87}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "api-tier",
+      "nodes": ["api"],
+      "section": "tests",
+      "title": "API tests",
+      "short": "API tests",
+      "fact": "Cached Pytest took 53 s · job timing ledger",
+      "view": "row",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "pr",
+          "today": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Keeps Pytest in the API job and blocks merges when it fails.","effect":{"nodes":{"api":{"does":"Pytest + API smoke · every PR"}}}},
+            {"id":"nightly","label":"nightly","desc":"Moves the 53-second Pytest suite overnight and keeps the API smoke check on PRs.","effect":{"nodes":{"api":{"does":"API smoke · every PR"}},"add":{"api":-53}}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e2e-tier",
+      "nodes": ["e2e"],
+      "section": "tests",
+      "title": "End-to-end tests",
+      "short": "E2E",
+      "fact": "No green Playwright run to time yet · gh run list --workflow e2e.yml",
+      "view": "row",
+      "learn": {"label":"What is E2E?","url":"https://playwright.dev/docs/intro"},
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "pr",
+          "today": "pr",
+          "options": [
+            {"id":"pr","label":"PR","desc":"Blocks the merge when a browser test fails.","note":"The browser suite has not been timed.","effect":{"nodes":{"e2e":{"lane":"pr","does":"Playwright · every PR"}}}},
+            {"id":"nightly","label":"nightly","desc":"Runs the browser suite overnight without blocking the merge.","note":"The suite has not been timed. Broken checkout could ship before the nightly run.","effect":{"nodes":{"e2e":{"lane":"other","does":"Playwright · nightly"}}}}
+          ]
+        }
+      ]
+    }
+  ],
+  "opens": [
+    {"title":"Deploy triggers and merge rules","hangs":"The branch model sets the deploy path and rulesets."},
+    {"title":"Lint rules, formatting and workflow checks","hangs":"The selected linter sets the rule choices and lint checks."},
+    {"title":"Dependency checks and updates","hangs":"The lockfile and audit tools set the checks."},
+    {"title":"Security, migrations and page speed","hangs":"PR scope determines which checks run on a pull request."},
+    {"title":"Coverage and Node versions","hangs":"The test tiers determine which jobs need them."},
+    {"title":"Runners and timing","hangs":"PR scope and test tiers set the runner estimates."},
+    {"title":"Nightly E2E failure policy","hangs":"End-to-end tests run nightly instead of on PRs.","when":{"decision":"e2e-tier","part":"pick","option":"nightly"}}
+  ],
+  "settled": [
+    { "title": "gates is the only required check", "fact": "ci-design.md rule: one required check per ruleset. ci.yml:141-160 already builds it." },
+    { "title": "Merge commit only into main", "fact": "ci-design.md rule: environment branches promote with a merge commit, or dev and main drift apart." },
+    { "title": "Actions pinned by commit SHA", "fact": "ci-design.md rule: a third-party action pins a full SHA. 4 of 11 uses: lines pin a tag today." },
+    { "title": "No merge queue", "fact": "GET /orgs/acme: private repo on the Team plan. Merge queue needs Enterprise Cloud." },
+    { "title": "Read-only token by default", "fact": "ci.yml:12 sets permissions: contents: read. The ci-design.md rule keeps it." }
+  ],
+  "pipeline": {
+    "columns": [
+      { "id": "trigger", "label": "Trigger" },
+      { "id": "scope", "label": "Scope" },
+      { "id": "jobs", "label": "Jobs · every PR" },
+      { "id": "gate", "label": "Gate" },
+      { "id": "rules", "label": "Rulesets" },
+      { "id": "merge", "label": "Merge" }
+    ],
+    "nodes": [
+      { "id": "trigger", "col": "trigger", "kind": "trigger", "name": "pull_request", "does": "every PR into dev or main" },
+      { "id": "plan", "col": "scope", "lane": "off", "change": "new", "name": "plan", "does": "select affected jobs", "seconds": 8 },
+      { "id": "static", "col": "jobs", "change": "new", "name": "static", "does": "Oxlint, Oxfmt, Ruff, actionlint", "seconds": null },
+      { "id": "deps", "col": "jobs", "change": "changed", "name": "dependencies", "does": "uv lock checks · pip-audit ×2", "seconds": 29 },
+      { "id": "migrations", "col": "jobs", "change": "changed", "name": "migrations", "does": "empty Postgres · upgrade · check", "seconds": 36 },
+      { "id": "api", "col": "jobs", "change": "changed", "name": "api-tests", "does": "Pytest + API smoke · every PR", "seconds": 63 },
+      { "id": "webtest", "col": "jobs", "change": "new", "name": "web-test", "does": "Vitest + web smoke · every PR", "seconds": 102, "perMinute": 2 },
+      { "id": "webbuild", "col": "jobs", "change": "new", "name": "web-build", "does": "tsc · next build", "seconds": 60 },
+      { "id": "e2e", "col": "jobs", "name": "e2e", "does": "Playwright · every PR", "seconds": null },
+      { "id": "sast", "col": "jobs", "change": "new", "name": "sast", "does": "source scan · every PR", "seconds": 45 },
+      { "id": "perf", "col": "jobs", "change": "new", "lane": "other", "name": "page-speed", "does": "page speed budget · nightly", "seconds": 140 },
+      { "id": "gates", "col": "gate", "kind": "gate", "change": "changed", "name": "gates", "does": "main only from dev · all pass" },
+      { "id": "rules", "col": "rules", "change": "new", "name": "rulesets", "does": "dev + main require gates" },
+      { "id": "merge", "col": "merge", "change": "changed", "name": "merge", "does": "dev → staging, main → prod" }
+    ],
+    "edges": [
+      ["trigger", "static"], ["trigger", "deps"], ["trigger", "migrations"], ["trigger", "api"], ["trigger", "webtest"], ["trigger", "webbuild"], ["trigger", "e2e"], ["trigger", "sast"], ["trigger", "perf"],
+      ["static", "gates"], ["deps", "gates"], ["migrations", "gates"], ["api", "gates"], ["webtest", "gates"], ["webbuild", "gates"], ["e2e", "gates"], ["sast", "gates"], ["perf", "gates"],
+      ["gates", "rules"], ["rules", "merge"]
+    ]
+  }
+}

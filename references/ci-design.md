@@ -16,15 +16,26 @@ typecheck: ; tsc --noEmit
 test:      ; vitest run
 ```
 
-A check whose result depends on the day rather than the code, such as a dependency audit against a live advisory feed, stays out of the aggregate local target. It still runs, and blocks, in CI.
+A check whose result depends on the day rather than the code, such as a dependency audit against a live advisory feed, stays out of the aggregate local target. It still runs in CI. The grill settles where it blocks: see Security depth in `design-tree.md`.
 
 ## Job shape
 
 - Group gates that share setup (the same install, the same services) into one job. One job per gate repeats installs and runner starts, so it costs more and is usually slower. It is never the default.
-- Split a job only when it is on the critical path and the split brings the wall time under the time budget. Each part keeps its own install.
-- Jobs run in parallel. Use `needs` only for a real data dependency, for example E2E needs the build artifact.
-- A grouped job runs every step after the first with `if: ${{ !cancelled() }}`, so one run reports every failure. The job still fails.
-- Install once per job, with a cache keyed on the lockfile. Share an artifact between jobs only when producing it costs more than the upload, the download, and an extra runner start.
+- Split only jobs on the critical path. With a time target, split only if it brings the wall time under that target. With no target, split only if it saves more time on the critical path than the extra installs take. Each part keeps its own install.
+- Jobs run in parallel. Use `needs` only for a real dependency, for example a deploy job needs the gate.
+- A grouped job runs every gate step after the first gate step with `if: ${{ !cancelled() }}`, so one run reports every failure. The job still fails.
+- Install once per job, with a cache keyed on the lockfile. A job that needs another job's output builds it again, or restores it from a cache keyed on the commit.
+- State the cost of every change. The proposal gives the runner minutes for one PR run, per runner label: measured for today, estimated for the proposal. A split job or a larger runner buys wall time with minutes: say how many.
+
+## No artifacts on GitHub
+
+The proposed CI uploads nothing to GitHub artifact storage: no `actions/upload-artifact`, no test reports, no coverage, no traces, no logs, no build output. Artifacts cost storage, they fill the quota, and almost nobody opens them. Remove every upload the ledger found.
+
+- A failure is read in the job log. A short result table can go in the job summary (`$GITHUB_STEP_SUMMARY`): that is not an artifact.
+- A report that someone wants to open is made again on their machine, with the same gate target.
+- A job that needs another job's output builds it again, or restores it from a cache.
+
+An upload stays only when something outside the run must read a file that cannot be made again or cached, and the user confirms it in the grill. It then goes to object storage that the organisation already has (Cloudflare R2, Backblaze B2, S3), with a short lifetime, and not to GitHub: see Artifacts in `design-tree.md`.
 
 ## Aggregate gate: fail closed
 
@@ -35,6 +46,7 @@ gates:
   if: always()
   needs: [lint, typecheck, test]
   runs-on: ubuntu-latest
+  timeout-minutes: 5
   steps:
     - name: Every job succeeded
       env:
@@ -43,15 +55,22 @@ gates:
         echo "$RESULTS" | jq -e 'all(. == "success")'
 ```
 
-`if: always()` makes it run when a dependency fails. Checking for `success` rejects `skipped` and `cancelled` too. When a planned skip is legitimate (affected-only scope), `gates` validates the plan as well as the results. A job missing from the plan must never pass.
+`if: always()` makes it run when a dependency fails. Checking for `success` rejects `skipped` and `cancelled` too. When a planned skip is legitimate (affected-only scope), `gates` validates the plan as well as the results. A job missing from the plan must never pass. Keep `gates` also when the pipeline has one job: the name of the required check then stays the same when a job is added.
 
 ## Enforcement lives on the host
 
 The workflow YAML says what runs. A ruleset or branch protection says what must pass. Require `gates` on every protected branch. Also require a pull request before merge: required checks alone allow direct pushes. Keep the bypass list empty, except for the bots and apps the user approved in the grill. Block force push and deletion. A ruleset cannot restrict the head branch, so a promotion rule such as "`main` only accepts `dev`" is a step inside `gates`.
 
-Job names are the contract between the YAML and the ruleset. A renamed `gates` job needs the ruleset changed in the same change, or merges stop being gated. The check name can include the workflow name, so the proposal says to read the exact name from the first green run (`gh api repos/{owner}/{repo}/commits/<sha>/check-runs`) before the ruleset requires it.
+Job names are the contract between the YAML and the ruleset. A renamed `gates` job needs the ruleset changed in the same change, or merges stop being gated. The check name can include the workflow name, so the spec does not guess it: it says that the ruleset requires the name that the check run reports, with that run's app as its source. Both are in `gh api repos/{owner}/{repo}/commits/<sha>/check-runs --jq '.check_runs[] | "\(.name)\t\(.app.slug)\t\(.app.id)"'`. The ruleset names both: the check name as `context`, and the app id as `integration_id`. With no `integration_id`, any app or token that can write commit statuses can report `gates` green.
 
-The proposal states the rollout order: the workflow lands first, through a PR. Host settings (rulesets, environments) apply only after the first green `gates` run on that PR, so the ruleset never waits for a check that has not reported.
+A required check must always report. GitHub keeps a required check pending, and the merge blocked, when its workflow does not start. So the workflow that holds `gates`:
+
+- has no `paths`, `paths-ignore`, or `branches-ignore` filter on `pull_request`, and its `branches` filter, if it has one, lists every protected branch. To skip work, skip jobs inside the workflow with a plan job (affected-only scope), not the workflow.
+- also triggers on `merge_group` when a protected branch uses a merge queue. Without it, every queue entry waits for `gates` until it times out.
+
+A commit message with `[skip ci]` skips the workflow too, so the pull request stays blocked until the next push. State this in the proposal.
+
+A ruleset must never require a check that has not reported green: every pull request then waits forever. The spec states this as a constraint, not as an order of work. Two cases follow from it. A new required check reports green once before a ruleset names it. A ruleset that requires a check which the change renames or removes stops requiring it before that change merges: the old check never reports again.
 
 ## Hardening
 
@@ -66,3 +85,5 @@ The proposal states the rollout order: the workflow lands first, through a PR. H
 ## Deploy coupling
 
 A deploy runs only from a branch or tag the gate protects. Environment deployment rules limit which branches and tags each environment accepts. When version tags deploy, a tag ruleset limits who can create them.
+
+When a deploy must wait for the gate on the same commit, the deploy workflow calls the gate workflow as a reusable workflow (`workflow_call`), and the deploy job `needs` it. Give the two workflows different `concurrency` groups: one shared group is a deadlock, and GitHub cancels the run.

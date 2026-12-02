@@ -1,0 +1,2989 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CI Lens — Decisions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..600&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0B0C0F; --surface: #0E0F13; --panel: #14161A; --raised: #1B1E23;
+    --ink: #F3F3F1; --body2: #C8CACF; --muted: #9A9DA5; --muted2: #80848D;
+    --line: #23262C; --line2: #1A1C21; --edge: #30343B;
+    --accent: #FFD843; --accent-hover: #FFE170; --accent-t: #FFD84314; --on-accent: #0B0C0F;
+    --yours: #F3F3F1; --yours-t: #F3F3F10F;
+    --new: #6FD6A1; --new-t: #6FD6A114;
+    --chg: #8AB4F8; --chg-t: #8AB4F814;
+    --rem: #F28B82; --rem-t: #F28B8214;
+    --sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --spotlight: radial-gradient(ellipse 80% 120% at 0% 0%, #FFD8431A, transparent 70%);
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --bar-height: 56px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; color: var(--ink); background: var(--bg); font: 14px/1.45 var(--sans); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, p, ol, ul, dl, dd { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:disabled { cursor: default; }
+  :is(a, button):focus-visible, [tabindex="-1"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  a { color: var(--ink); text-decoration-color: var(--muted2); text-underline-offset: 2px; }
+  a:hover { text-decoration-color: var(--accent); }
+  .link { font-size: 13px; font-weight: 600; }
+  .link svg { margin-left: 4px; vertical-align: baseline; }
+  .mono { font-family: var(--mono); }
+  .label { color: var(--muted); font-size: 12px; font-weight: 600; line-height: 16px; }
+  .chip { display: inline-block; border-radius: 999px; padding: 2px 8px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font: 700 11px/14px var(--sans); white-space: nowrap; }
+  .chip.blue { color: var(--accent); background: var(--accent-t); box-shadow: none; }
+  .chip.yours { color: var(--yours); box-shadow: inset 0 0 0 1px #F3F3F166; }
+  .chip.needs { color: var(--rem); background: var(--rem-t); box-shadow: none; }
+  .chip.new { color: var(--new); background: var(--new-t); box-shadow: none; }
+  .dot { display: inline-block; background: var(--accent); border-radius: 50%; width: 6px; height: 6px; flex: none; }
+  .dot.yours { background: var(--yours); }
+  .dot.needs { background: var(--rem); }
+  .dot.new { background: var(--new); }
+  .topbar { position: sticky; top: 0; z-index: 5; height: var(--bar-height); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--line2); background: var(--bg); }
+  .brand, .revision, .steps, .steps li { display: flex; align-items: center; }
+  .brand, .revision { gap: 10px; min-width: 0; }
+  .brand > svg { flex: none; }
+  .brand b { font-size: 15px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+  .brand .slash { flex: none; width: 1px; height: 16px; margin-inline: 2px; background: var(--line); font-size: 0; }
+  .byline { display: inline-flex; align-items: center; gap: 6px; color: var(--muted2); font-size: 12px; font-weight: 500; line-height: 16px; text-decoration: none; white-space: nowrap; transition: color .2s var(--ease); }
+  .byline svg { width: 38px; height: 12px; }
+  .byline:hover { color: var(--accent); }
+  #repo { font: 12.5px/16px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .revision { justify-self: end; }
+  #base { font: 12px/16px var(--mono); color: var(--muted2); }
+  #round { background: var(--raised); color: var(--ink); }
+  .steps { gap: 10px; font-size: 13px; color: var(--muted); font-weight: 500; }
+  .steps li { gap: 8px; }
+  .steps li:not(:last-child)::after { content: ''; width: 20px; height: 1px; margin-left: 2px; background: var(--line); }
+  .step { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 800 10.5px/14px var(--sans); }
+  .step.done { background: var(--raised); color: var(--muted); }
+  .steps li[aria-current] { color: var(--ink); font-weight: 700; }
+  .steps li[aria-current] .step { background: var(--accent); color: var(--on-accent); }
+  .steps li:last-child { color: var(--muted2); }
+  .steps li:last-child .step { border: 1.5px solid var(--line); }
+  .shell { display: grid; grid-template-columns: 360px minmax(0, 1fr); align-items: start; }
+  #rail { position: sticky; top: var(--bar-height); height: calc(100dvh - var(--bar-height)); background: var(--surface); border-right: 1px solid var(--line2); display: flex; flex-direction: column; }
+  #rail-body, .summary-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+  #rail-body { flex: 1; display: flex; flex-direction: column; }
+  #rail-body > :not(.rail-summary) { flex: none; }
+  .rail-section { padding: 20px 24px; border-bottom: 1px solid var(--line2); }
+  .rail-section:last-child { border-bottom: 0; }
+  .rail-section.tally { display: grid; gap: 10px; padding: 18px 24px 16px; }
+  .total { display: flex; gap: 10px; align-items: baseline; color: var(--muted); font-size: 15px; font-weight: 500; }
+  .total strong { font-size: 44px; line-height: 44px; font-weight: 800; letter-spacing: -.045em; color: var(--ink); }
+  .tallies { display: flex; gap: 6px; }
+  .tallies > div { flex: 1 0 auto; display: grid; gap: 1px; padding: 10px 12px; border-radius: 8px; background: var(--panel); color: var(--muted); font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; }
+  .tallies b { color: var(--accent); font: 800 18px/22px var(--sans); letter-spacing: -.02em; }
+  .tallies .yours b { color: var(--yours); }
+  .tallies .needs b { color: var(--rem); }
+  .metrics { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; padding-block: 14px; }
+  .metric { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .metric, .metric :where(*) { min-width: 0; }
+  .metric-cost-short { display: none; }
+  .values { display: flex; align-items: baseline; gap: 8px; color: var(--muted2); font: 15px/20px var(--mono); white-space: nowrap; }
+  .values b { color: var(--ink); font-family: var(--sans); font-weight: 800; letter-spacing: -.02em; }
+  .values b.lower { color: var(--new); }
+  .metric p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 17px; }
+  .metric.hero { padding: 14px 16px 12px; gap: 10px; background: radial-gradient(ellipse 90% 70% at 20% 0%, #6FD6A11F, transparent 70%), var(--panel); }
+  .hero .label { color: var(--body2); }
+  .metric.hero > .metric-caveat { display: block; height: 17px; }
+  .metric-caveat { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .metrics .metric-caveat.added-untimed { color: var(--yours); }
+  .hero-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .metric.hero.neutral { background: var(--panel); }
+  .hero .chip { min-height: 20px; background: var(--new-t); color: var(--new); box-shadow: none; }
+  .hero.neutral .chip { background: var(--raised); color: var(--body2); }
+  .hero.neutral .chip.needs { background: var(--rem-t); color: var(--rem); }
+  .hero .chip.blank { visibility: hidden; }
+  .hero .values { gap: 10px; font-size: 13px; line-height: 18px; }
+  .hero .values b { font-size: 44px; letter-spacing: -.045em; line-height: 44px; }
+  .hero .values .unmeasured { font-size: 23px; }
+  .hero .values s { color: var(--muted2); }
+  .bars { display: grid; gap: 8px; }
+  .hero .bars.unmeasured { visibility: hidden; }
+  .bar { display: grid; grid-template-columns: 34px minmax(0, 1fr) 48px; align-items: center; gap: 8px; color: var(--muted2); font-size: 11.5px; font-weight: 500; line-height: 14px; }
+  .bar > :last-child { text-align: right; white-space: nowrap; }
+  .bar-track { height: 4px; border-radius: 2px; background: var(--raised); }
+  .bar-track i { display: block; height: 100%; border-radius: inherit; background: var(--edge); }
+  .bar.picks i { background: var(--new); }
+  .bar.picks > :last-child { color: var(--new); font-weight: 600; }
+  .hero.neutral .bar.picks i { background: var(--muted2); }
+  .hero.neutral .bar.picks > :last-child { color: var(--muted); }
+  .rail-summary { --summary-row-height: 36px; display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 10px; padding-block: 12px; }
+  .summary-window { position: relative; flex: none; height: var(--summary-height, 0px); }
+  .summary-window.more::after { content: ''; position: absolute; bottom: 0; inset-inline: 2px 7px; height: 8px; background: linear-gradient(transparent, var(--surface)); pointer-events: none; }
+  .summary-list { min-width: 0; max-height: 100%; padding-inline: 2px 4px; scrollbar-gutter: stable; scroll-snap-type: y mandatory; }
+  .summary-all { align-self: start; color: var(--muted); font-size: 12px; line-height: 16px; }
+  .summary-all:hover { color: var(--ink); }
+  .summary-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; height: var(--summary-row-height); scroll-snap-align: start; }
+  .summary-jump { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(55%); align-items: center; gap: 8px; min-width: 0; height: 100%; border: 0; padding: 0; background: transparent; text-align: left; color: var(--muted); font-size: 13px; line-height: 18px; }
+  .summary-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; overflow-wrap: anywhere; }
+  .summary-jump:hover .summary-name { color: var(--ink); text-decoration: underline; text-decoration-color: var(--muted2); }
+  .summary-value { min-width: 0; max-height: var(--summary-row-height); overflow: hidden; text-align: right; color: var(--yours); font: 600 12px/18px var(--sans); }
+  .summary-labels { display: block; }
+  .summary-part { display: inline-block; max-width: 100%; vertical-align: top; overflow-wrap: anywhere; }
+  .summary-count { white-space: nowrap; }
+  .undo-icon { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
+  .undo-icon:hover:not(:disabled) { background: var(--raised); color: var(--ink); }
+  .read-it p { margin-top: 8px; font-size: 13px; line-height: 19px; color: var(--muted); }
+  #send-block { flex: none; padding: 14px 24px 16px; display: grid; gap: 8px; border-top: 1px solid var(--line2); background: var(--surface); }
+  :is(#send, #delivery-send) { position: relative; display: grid; place-items: center; height: 44px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 14.5px; font-weight: 800; letter-spacing: -.01em; transition: background-color .16s var(--ease); }
+  :is(#send, #delivery-send):hover:not(:disabled):not([aria-disabled="true"]) { background: var(--accent-hover); }
+  .send-label { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  #send.black, #send.black:hover:not(:disabled) { background: var(--ink); }
+  #send[data-state="blocked"] { background: var(--raised); color: var(--muted2); }
+  .send-caption { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; font-weight: 500; line-height: 16px; color: var(--muted); }
+  .send-caption .dot { margin-right: 6px; vertical-align: 1px; }
+  .send-caption .needs { color: var(--rem); }
+  .send-caption .new { color: var(--new); }
+  .text-button { background: none; border: 0; padding: 0; text-decoration: underline; text-decoration-color: var(--muted2); text-underline-offset: 2px; white-space: nowrap; }
+  .text-button:hover:not(:disabled) { color: var(--ink); }
+  .wait-mark { width: 12px; height: 12px; border: 2px solid #0B0C0F33; border-top-color: var(--on-accent); border-radius: 50%; }
+  main { --main-inline-padding: 40px; min-width: 0; min-height: calc(100dvh - var(--bar-height)); padding: 24px var(--main-inline-padding) 56px; }
+  main.pipeline { background: radial-gradient(circle, #FFFFFF12 1px, transparent 1.3px) 0 0 / 24px 24px; }
+  #main-head { margin-bottom: 14px; }
+  .pipeline #main-head { position: sticky; z-index: 3; top: var(--bar-height); display: flex; align-items: flex-start; gap: 16px; padding-block: 8px; background: var(--bg); }
+  #main-head h1 { font-size: 32px; line-height: 38px; font-weight: 800; letter-spacing: -.035em; }
+  #main-head p { margin-top: 6px; max-width: 640px; color: var(--muted); font-size: 15px; line-height: 22px; }
+  .pipeline #pipeline { margin-top: 24px; }
+  .pills { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); }
+  .pills button { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: 500 14px/18px var(--sans); transition: color .16s var(--ease); }
+  .pills button:hover:not([aria-pressed="true"]) { color: var(--ink); }
+  #tabs { flex: none; margin-left: auto; }
+  #toolbar .pills button, #main-head #tabs button { padding: 6px 12px; font-size: 13px; }
+  .pills .mono { color: var(--muted2); font: 12px/16px var(--mono); }
+  .pills button[aria-pressed="true"] { background: var(--ink); color: var(--on-accent); font-weight: 700; }
+  .pills button[aria-pressed="true"] .mono { color: #55585F; }
+  #decisions, .section, .flows, .cards, .checks, .dec-heading, .check-list, .settled-list { grid-template-columns: minmax(0, 1fr); }
+  #decisions { display: grid; min-width: 0; gap: 40px; margin-top: 18px; container-type: inline-size; }
+  .kept-answers { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-bottom: -24px; color: var(--muted); font-size: 13px; line-height: 18px; }
+  #toolbar { position: sticky; top: var(--bar-height); z-index: 3; display: grid; gap: 8px; min-width: 0; padding: 6px 0 10px; background: var(--bg); border-bottom: 1px solid var(--line2); }
+  #toolbar { box-shadow: -12px 0 var(--bg), var(--main-inline-padding) 0 var(--bg); }
+  #toolbar > div { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; min-width: 0; }
+  .pick-key, .pick-key > span { display: flex; align-items: center; gap: 5px; }
+  .pick-key { flex-wrap: wrap; gap: 3px 12px; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+  .pick-key > span + span::before { content: none; }
+  .pick-key svg { color: var(--accent); }
+  .pick-key .yours svg { color: var(--yours); }
+  .pick-key .hint { color: var(--muted2); }
+  .anchors { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  .anchors button { display: flex; min-width: 0; max-width: 100%; gap: 6px; align-items: baseline; padding: 0; border: 0; background: none; color: var(--muted); text-align: left; font: 500 12.5px/16px var(--sans); }
+  .anchors button > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .anchors button:hover:not(:disabled) { color: var(--ink); }
+  .anchors button:disabled { opacity: .45; }
+  .anchors button[aria-current="location"] { color: var(--ink); font-weight: 700; }
+  .anchors .dot { align-self: start; margin-top: 5px; border-radius: 2px; }
+  .section { display: grid; gap: 20px; }
+  #main { --focus-top: calc(var(--bar-height) + var(--filter-height, 0px) + 8px); }
+  #main :is(a[href], button, [tabindex], .section) { scroll-margin-top: calc(var(--focus-top) + var(--signal-head-height, 0px)); scroll-margin-bottom: 16px; }
+  #main :is(#toolbar, #main-head) :is(button, a[href]) { scroll-margin-top: calc(var(--bar-height) + 8px); }
+  .section-head { display: flex; align-items: center; gap: 12px; }
+  .section-head h2 { min-width: 0; font-size: 14px; line-height: 18px; font-weight: 700; letter-spacing: -.01em; }
+  .section-head .mono { font-size: 12px; line-height: 16px; color: var(--muted2); white-space: nowrap; }
+  .section-head .mono:first-child { color: var(--accent); }
+  .section-head .rule { flex: 1; min-width: 0; height: 1px; background: var(--line2); }
+  .intro { min-width: 0; color: var(--muted); font-size: 13px; line-height: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .flows { display: grid; gap: 28px; }
+  .dec { position: relative; min-width: 0; }
+  .dec[data-changed]::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: -10px; width: 2px; border-radius: 1px; background: var(--yours); pointer-events: none; }
+  .dec.change-gutter-in::before { animation: fade-in .22s var(--ease) both; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dec-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .dec-title > :not(.chip) { min-width: 0; }
+  .dec-title h3, .signal-title { font-size: 15px; line-height: 19px; font-weight: 700; letter-spacing: -.01em; }
+  .cards, .checks { display: grid; gap: 14px; }
+  .cards h3, .checks h3 { font-size: 21px; line-height: 27px; font-weight: 800; letter-spacing: -.025em; }
+  .dec-heading { display: grid; gap: 6px; }
+  .fact { min-width: 0; overflow-wrap: anywhere; color: var(--muted); font: 12px/18px var(--mono); }
+  .fact b { color: var(--muted2); font: 700 11px/14px var(--sans); margin-right: 8px; }
+  .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .card-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
+  .card:has(.opt[aria-pressed="true"]) { border-color: var(--accent); box-shadow: inset 0 0 0 .5px var(--accent); background: var(--spotlight), var(--panel); }
+  .dec[data-changed] .card:has(.opt[aria-pressed="true"]) { border-color: var(--yours); box-shadow: inset 0 0 0 .5px var(--yours); background: var(--panel); }
+  .card:has(.opt:hover:not([aria-pressed="true"]):not(:disabled):not([aria-disabled="true"])) { border-color: var(--edge); }
+  .card.has-link { grid-template-rows: 1fr auto; }
+  .card .opt { display: flex; flex-direction: column; gap: 7px; width: 100%; min-width: 0; border: 0; border-radius: 9px; padding: 16px 18px; background: transparent; text-align: left; }
+  .card.has-link .opt { padding-bottom: 6px; }
+  .card > :is(.link, .card-meta) { justify-self: start; min-width: 0; max-width: calc(100% - 36px); margin: 0 18px 14px; }
+  .card > .card-rate { display: flex; justify-content: space-between; align-items: baseline; align-self: end; width: auto; max-width: none; justify-self: stretch; gap: 5px; margin-inline: 14px; padding-top: 0; white-space: nowrap; font: var(--rate-font, 11px)/16px var(--sans); font-variant-numeric: tabular-nums; }
+  .card-rate > span { min-width: 0; }
+  .card-rate > .link { flex: none; font: inherit; }
+  .card-rate .link svg { margin-left: 2px; }
+  .card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; width: 100%; }
+  .card-head > b { flex: 1 1 8ch; min-width: 0; overflow-wrap: anywhere; font: 700 15px/20px var(--sans); letter-spacing: -.01em; }
+  .card-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
+  .mark { width: 18px; height: 18px; border: 1.5px solid var(--edge); border-radius: 50%; display: inline-grid; place-items: center; flex: none; background: transparent; color: var(--on-accent); }
+  .opt[aria-pressed="true"] .mark { background: var(--accent); border-color: var(--accent); }
+  .dec[data-changed] .card .opt[aria-pressed="true"] .mark, .dec[data-state="yours"] .check-list .opt[aria-pressed="true"] .mark { background: var(--yours); border-color: var(--yours); }
+  .opt[aria-pressed="false"] .mark svg { visibility: hidden; }
+  .card-desc, .check-desc { font-size: 13.5px; line-height: 20px; color: var(--muted); }
+  .card-meta { min-width: 0; overflow-wrap: anywhere; font: 12px/18px var(--mono); color: var(--body2); padding-top: 4px; }
+  .rows .dec { border-top: 1px solid var(--line2); }
+  .row { padding: 12px 0; }
+  .row-main { display: flex; align-items: center; gap: 16px; }
+  .row-copy { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .row-copy h3 { flex: 0 1 auto; max-width: 100%; }
+  .row-copy .row-optional, .row-copy .row-links { flex: none; }
+  .row-links, .row-status { display: flex; flex-wrap: wrap; gap: 4px 8px; max-width: 100%; }
+  .row-fact { display: flex; align-items: baseline; gap: 4px 8px; }
+  .row-fact .fact { flex: 1; }
+  .row-fact .row-links { max-width: 45%; justify-content: end; text-align: right; }
+  .row .fact, .signal .fact { font: 12px/17px var(--mono); }
+  .segments { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+  .row .segments { flex: none; width: max-content; max-width: 62%; justify-content: flex-end; }
+  .segments .opt { --chip-padding: 12px; --marker-gap: 6px; --marker-width: 10px; display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--marker-gap); min-width: 0; max-width: 100%; padding: 6px var(--chip-padding); border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); text-align: left; font: 500 13px/17px var(--sans); transition: border-color .16s var(--ease), background-color .16s var(--ease), color .16s var(--ease); }
+  .segments .opt:has(.opt-marker:empty) { padding-inline: calc(var(--chip-padding) + (var(--marker-width) + var(--marker-gap)) / 2); text-align: center; }
+  .segments .opt-label { display: grid; min-width: 0; overflow-wrap: anywhere; }
+  .segments .opt-label > span, .segments .opt-label::after { grid-area: 1 / 1; }
+  .segments .opt-label::after { content: attr(data-label) / ""; font-weight: 700; visibility: hidden; }
+  .segments .opt-marker { display: grid; place-items: center; flex: 0 0 var(--marker-width); width: var(--marker-width); height: 10px; }
+  .segments .opt-marker:empty { display: none; }
+  .segments .opt-marker svg { display: block; }
+  .segments .opt:hover:not(:disabled):not([aria-disabled="true"]):not([aria-pressed="true"]) { border-color: var(--edge); color: var(--ink); }
+  .segments .opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .segments .opt[data-choice="yours"] { border-color: var(--yours); background: var(--yours); }
+  .segments .dot { width: 5px; height: 5px; }
+  .segments .option-check { flex: none; color: var(--on-accent); }
+  #option-popover { position: fixed; z-index: 8; width: min(280px, calc(100vw - 24px)); max-height: min(260px, calc(100dvh - 24px)); overflow: auto; padding: 12px 14px; display: grid; gap: 7px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--body2); box-shadow: 0 16px 40px #00000099; font-size: 13px; line-height: 18px; pointer-events: none; }
+  #option-popover a[href] { justify-self: start; pointer-events: auto; }
+  .option-meta { color: var(--muted); font: 12px/16px var(--mono); }
+  .checks { border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; background: var(--panel); }
+  .check-list { display: grid; gap: 10px; }
+  .check-list .opt { min-width: 0; display: grid; grid-template-columns: 18px minmax(100px, 190px) minmax(0, 1fr); align-items: center; gap: 10px; border: 0; padding: 0; background: transparent; text-align: left; }
+  .check-list b { font: 700 13.5px/16px var(--sans); }
+  #decisions.read-only .opt { color: var(--muted); cursor: default; }
+  #decisions.read-only .segments .opt { border-color: var(--line); background: transparent; box-shadow: none; }
+  #decisions.read-only .segments .opt[aria-pressed="true"] { background: var(--raised); color: var(--body2); }
+  #decisions.read-only .segments .option-check { color: var(--muted); }
+  #decisions.read-only .card { border-color: var(--line); background: var(--panel); box-shadow: none; }
+  #decisions.read-only .card:has(.opt[aria-pressed="true"]) { background: var(--raised); }
+  #decisions.read-only .mark { border-color: var(--edge); }
+  #decisions.read-only .opt[aria-pressed="true"] .mark { border-color: var(--muted2); background: var(--muted2); }
+  .check-label { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-width: 0; }
+  .check-recommendation { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .check-list .mark { border-radius: 5px; border-color: var(--edge); }
+  .dec[data-state="yours"].checks { border-color: var(--yours); background: var(--yours-t); }
+  .chip.round-tag { color: var(--new); background: transparent; box-shadow: inset 0 0 0 1px #6FD6A166; }
+  .dec[data-waiting][data-unanswered] { padding: 18px 20px; border: 1.5px solid transparent; }
+  .checks[data-waiting][data-unanswered] { border-width: 1px; }
+  .row[data-waiting][data-unanswered] { padding: 12px 0; border-width: 0; border-top: 1px solid var(--line2); }
+  .signal-table .dec[data-waiting][data-unanswered] { border: 0; padding: 0; }
+  .dec[data-state="needs"] { background: #F28B820A; border: 1.5px dashed var(--rem); border-radius: 12px; padding: 18px 20px; }
+  .checks[data-state="needs"] { padding: 18px 20px; border-width: 1px; }
+  .row[data-state="needs"] { padding: 12px 0; border-width: 0; border-top: 1px solid var(--line2); outline: 1px dashed var(--rem); }
+  .need-line { font-size: 13px; line-height: 16px; color: var(--body2); }
+  .row .need-line, .signal .need-line { margin-top: 8px; }
+  .change-note { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--yours-t); color: var(--body2); font-size: 12.5px; line-height: 18px; }
+  .change-note p { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .change-note button { font-weight: 700; color: var(--ink); }
+  .row .change-note { margin-top: 7px; }
+  .signal .change-note { margin-bottom: 7px; }
+  .signal-table { display: grid; width: 100%; min-width: 0; grid-template-columns: min(220px, 28%) repeat(var(--part-columns), minmax(0, 1fr)); column-gap: 10px; border-spacing: 0; }
+  .signal-table .segments { gap: 4px; }
+  .signal-table .segments .opt { --chip-padding: 8px; --marker-gap: 4px; width: max-content; max-width: none; padding-block: 4px; font-size: 12px; line-height: 15px; white-space: nowrap; }
+  .signal-table :is(thead, tbody, tr) { display: grid; min-width: 0; grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .signal-table thead { position: sticky; top: calc(var(--bar-height) + var(--filter-height)); z-index: 2; background: var(--bg); box-shadow: -12px 0 var(--bg); }
+  .signal-table th { min-width: 0; text-align: left; padding: 6px 0 8px; }
+  .signal-table td { min-width: 0; align-content: center; }
+  .signal-table tr > td { padding: 8px 0; }
+  .signal-table .starts-waiting { position: relative; }
+  .opt[aria-disabled="true"] { opacity: .58; cursor: default; }
+  .dec[data-waiting] :is(.card, .signal-panel) { opacity: .58; }
+  .dec[data-waiting] .card .opt { opacity: 1; }
+  .dec[data-waiting] :is(.chip.needs, .dec-title > .chip.yours, .need-line, .change-note) { visibility: hidden; }
+  .decision-waiting-anchor, .row .segments { position: relative; }
+  :is(.decision-waiting-anchor, .row .segments) > .starts-caption { inset-block: 100% auto; line-height: 11px; }
+  .starts-caption { position: absolute; inset: auto 0 0; color: var(--muted); font-size: 10px; line-height: 8px; white-space: nowrap; pointer-events: none; }
+  .option-waiting { color: var(--muted); font-size: 12px; }
+  .signal-table tbody { position: relative; }
+  .signal-table tbody > tr:first-child > td { border-top: 1px solid var(--line2); }
+  .signal-table .dec[data-state="needs"] { border: 0; }
+  .signal-table .dec[data-state="needs"]::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 1.5px dashed var(--rem); border-radius: 12px; }
+  .signal-toggle { display: flex; align-items: start; gap: 6px; width: 100%; border: 0; background: none; padding: 0; text-align: left; }
+  .signal-toggle > svg { flex: none; margin-top: 3px; }
+  .signal-toggle > span { display: grid; gap: 4px; min-width: 0; flex: 1; }
+  .signal-heading { display: flex; align-items: baseline; gap: 6px; }
+  .signal-title { min-width: 0; overflow-wrap: anywhere; }
+  .signal-badges { display: flex; flex: none; flex-wrap: wrap; gap: 4px; max-width: 100%; }
+  .signal-badges:empty { display: none; }
+  .signal-toggle .fact .signal-badges { float: right; margin-left: 4px; }
+  .signal-heading .signal-badges { margin-left: auto; }
+  .signal-toggle .chip { font-size: 10px; padding: 1px 6px; }
+  .signal-links { margin: 4px 0 0 18px; display: flex; flex-wrap: wrap; gap: 3px 9px; }
+  .signal-links .link { font-size: 11.5px; }
+  .signal-toggle .fact { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .signal-toggle[aria-expanded="true"] .fact { display: block; overflow: visible; }
+  .signal-toggle .verdict { margin-right: 6px; }
+  .verdict { display: inline-flex; flex: none; align-items: center; gap: 4px; font: 600 11px/14px var(--sans); color: var(--muted); }
+  .verdict .dot { width: 4px; height: 4px; background: currentColor; }
+  .verdict.missing { color: var(--rem); }
+  .signal-table .signal-extra td { grid-column: 1 / -1; padding-block: 0; }
+  .signal-extra .need-line { margin-bottom: 12px; }
+  .signal-panel { display: grid; gap: 12px; background: var(--panel); border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; color: var(--muted); font-size: 13px; line-height: 19px; container-type: inline-size; }
+  .signal-groups { display: grid; grid-template-columns: repeat(var(--detail-columns), minmax(0, 1fr)); align-items: start; gap: 12px 18px; }
+  @container (width < 728px) {
+    .signal-groups { display: block; column-count: min(var(--detail-columns), 2); column-gap: 18px; }
+    .signal-group { break-inside: avoid; margin-bottom: 10px; }
+  }
+  @container (width < 588px) { .signal-groups { column-count: 1; } }
+  .signal-group { display: grid; gap: 4px; }
+  .signal-panel h4 { margin: 0; }
+  .signal-catches { color: var(--ink); }
+  .signal-catches b { color: var(--muted); font-weight: 600; }
+  .signal-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .signal-options > li { min-width: 0; }
+  .signal-options b { color: var(--ink); font: 700 12.5px/16px var(--sans); }
+  .signal-options .link { margin-left: 6px; }
+  .disclosure { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 0; border: solid var(--line2); border-width: 1px 0; background: transparent; text-align: left; }
+  .disclosure > span:first-child { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .disclosure b { font-size: 14px; line-height: 18px; font-weight: 600; }
+  .fold-toggle { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 6px 10px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 13px; }
+  .fold-toggle:hover { background: var(--raised); color: var(--ink); }
+  .caret { flex: none; color: var(--muted2); }
+  button[aria-expanded="true"] .caret { transform: rotate(90deg); }
+  .opens { gap: 8px; }
+  .open-list li { display: grid; grid-template-columns: 14px minmax(0, 280px) minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 0; }
+  .open-list li + li { border-top: 1px solid var(--line2); }
+  .open-list li > svg { color: var(--muted2); }
+  .open-list b { color: var(--body2); font-size: 15px; line-height: 18px; font-weight: 600; }
+  .open-list .mono { color: var(--muted2); font-size: 12px; line-height: 16px; }
+  #settled { background: var(--panel); border-radius: 12px; }
+  #settled .disclosure { border: 0; padding: 18px 20px; justify-content: start; }
+  #settled .disclosure b { font-size: 15px; font-weight: 700; }
+  #settled .disclosure:hover { color: var(--accent); }
+  .settled-list { padding: 0 20px 18px; display: grid; gap: 8px; }
+  .settled-list div { padding-top: 8px; border-top: 1px solid var(--line); }
+  .settled-list dt { font-weight: 700; }
+  .settled-list dd { color: var(--muted); font: 12px/18px var(--mono); }
+  .empty { color: var(--muted); }
+  #decisions .empty { scroll-margin-top: calc(var(--bar-height) + var(--filter-height, 0px) + 14px); }
+  #pipeline-body { position: relative; }
+  #pipeline { --edge-fade-width: 24px; --node-width-job: 230px; --node-width-trigger: 198px; --node-width-gate: 176px; --node-width-setting: 192px; }
+  #pipeline.more-left #pipeline-body::before, #pipeline.more-right #pipeline-body::after { content: ''; position: absolute; z-index: 1; inset-block: 0 8px; width: var(--edge-fade-width); pointer-events: none; }
+  #pipeline-body::before { inset-inline-start: 0; background: linear-gradient(to right, var(--bg), transparent); }
+  #pipeline-body::after { inset-inline-end: 0; background: linear-gradient(to left, var(--bg), transparent); }
+  .pipeline-controls { display: flex; align-items: center; gap: 12px; height: 36px; margin-bottom: 4px; }
+  .pipeline-changes { position: relative; z-index: 4; display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
+  .pipeline-changes > .chip { flex: none; border: 0; color: var(--yours); text-align: left; text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .pipeline-changes > .pipeline-provider { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .pipeline-changes > .chip:hover { text-decoration: underline; }
+  .pan-controls { display: grid; flex: none; grid-template-columns: repeat(2, 28px); justify-content: end; gap: 6px; min-height: 28px; margin-left: auto; }
+  .pan-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--ink); }
+  .pan-button:hover { border-color: var(--accent); color: var(--accent); }
+  #pan-left { grid-column: 1; }
+  #pan-right { grid-column: 2; }
+  #pan-left svg { transform: rotate(180deg); }
+  .pan-button svg { width: 16px; height: 16px; }
+  #canvas { min-width: 0; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: var(--edge) var(--panel); }
+  @supports selector(::-webkit-scrollbar) {
+    #canvas { scrollbar-width: auto; scrollbar-color: auto; }
+    #canvas::-webkit-scrollbar { height: 8px; }
+    #canvas::-webkit-scrollbar-track { background: var(--panel); border-radius: 999px; }
+    #canvas::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 999px; }
+  }
+  #diagram-space { position: relative; }
+  #diagram-art { position: absolute; inset: 0; overflow: clip; }
+  #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  #edges path { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+  #edges path.new { stroke: var(--new); stroke-opacity: .55; }
+  #edges path.selected { stroke: var(--body2); stroke-width: 1.5; stroke-opacity: .85; }
+  .stage { color: var(--muted2); font-size: 12px; font-weight: 600; line-height: 15px; }
+  #world > .stage { position: absolute; top: 0; width: max-content; white-space: nowrap; }
+  #world > .stage.clipped { opacity: 0; }
+  .other-lane-label { position: absolute; z-index: 2; inset-inline: 0; padding: 8px; border-top: 1px solid var(--line); background: var(--bg); pointer-events: none; }
+  .pipeline-node { position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 12px; overflow: visible; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; transition: background-color .16s var(--ease); }
+  .pipeline-node:hover { background-color: var(--raised); }
+  .pipeline-node .node-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 3px 8px; width: 100%; }
+  .pipeline-node .node-title { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+  .pipeline-node .node-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; max-width: 100%; margin-left: auto; }
+  .pipeline-node .name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 13px/16px var(--mono); }
+  .pipeline-node .does { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 16px; }
+  .pipeline-node .tag { font: 700 11px/14px var(--sans); white-space: nowrap; }
+  .pipeline-node .tag::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 4px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+  .pipeline-node.c-new { border-color: #6FD6A199; background-image: linear-gradient(90deg, var(--new-t), transparent 70%); }
+  .pipeline-node.c-new .tag { color: var(--new); }
+  .pipeline-node.c-changed { border-color: #8AB4F899; background-image: linear-gradient(90deg, var(--chg-t), transparent 70%); }
+  .pipeline-node.c-changed .tag { color: var(--chg); }
+  .pipeline-node.k-trigger { padding-inline: 10px; border: 1px solid var(--edge); border-radius: 999px; background: var(--raised); color: var(--ink); }
+  .pipeline-node.k-gate { padding: 12px 14px; justify-content: space-between; border: 0; border-radius: 10px; background: var(--ink); color: var(--on-accent); }
+  .pipeline-node.k-trigger .node-title > svg { flex: none; }
+  .pipeline-node.k-trigger .name { font-size: 12px; font-weight: 500; }
+  .pipeline-node.k-gate .does { color: #55585F; }
+  .pipeline-node.k-gate.c-new .tag { color: #12804B; }
+  .pipeline-node.k-gate.c-changed .tag { color: #1A56C4; }
+  .node[data-yours="true"]::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(to right, var(--yours) 3px, transparent 3px); pointer-events: none; }
+  .node.selected { box-shadow: none; }
+  .node.selected:not(.node-ring)::after { content: ''; position: absolute; inset: -7px; pointer-events: none; background: linear-gradient(var(--accent) 0 0) top left / 10px 2px, linear-gradient(var(--accent) 0 0) top left / 2px 10px, linear-gradient(var(--accent) 0 0) top right / 10px 2px, linear-gradient(var(--accent) 0 0) top right / 2px 10px, linear-gradient(var(--accent) 0 0) bottom left / 10px 2px, linear-gradient(var(--accent) 0 0) bottom left / 2px 10px, linear-gradient(var(--accent) 0 0) bottom right / 10px 2px, linear-gradient(var(--accent) 0 0) bottom right / 2px 10px; background-repeat: no-repeat; }
+  .node.selected:focus-visible { outline-offset: 10px; }
+  #node-details { position: absolute; inset: 0; z-index: 4; overflow: clip; pointer-events: none; }
+  .popover { position: absolute; inset: 0 auto auto 0; width: min(360px, 100%); max-height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 48px -12px #000000B3; pointer-events: auto; }
+  #delivery { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: var(--surface); box-shadow: 0 32px 64px -16px #000000CC; }
+  #delivery[open] { animation: delivery-in .16s var(--ease) both; }
+  #delivery::backdrop { background: #05060899; }
+  #delivery form { display: grid; gap: 16px; padding: 24px; }
+  #delivery h2 { font: 800 22px/28px var(--sans); letter-spacing: -.03em; }
+  #delivery .card-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #delivery .card .opt { padding: 14px 16px; }
+  #delivery-exposure { padding: 8px 10px; border-radius: 8px; background: var(--rem-t); color: var(--rem); font-size: 13px; }
+  #delivery .check-list .opt { position: relative; grid-template-columns: 18px minmax(0, 1fr); cursor: pointer; }
+  #delivery-open { position: absolute; inset-inline-start: 0; width: 18px; height: 18px; margin: 0; opacity: 0; cursor: pointer; }
+  #delivery-open:checked + .mark { border-color: var(--accent); background: var(--accent); }
+  #delivery-open:not(:checked) + .mark svg { visibility: hidden; }
+  #delivery-open:focus-visible + .mark { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .delivery-actions { display: flex; align-items: center; justify-content: flex-end; gap: 18px; }
+  .delivery-actions .text-button { color: var(--muted); font-weight: 600; }
+  #delivery-send { padding-inline: 18px; }
+  #delivery-send[aria-disabled="true"] { cursor: wait; opacity: .65; }
+  #delivery-error { color: var(--rem); font-size: 13px; }
+  #done { display: grid; place-items: center; min-height: 100dvh; padding: 24px; text-align: center; background: radial-gradient(ellipse 45% 40% at 50% 38%, #FFD84312, transparent 70%); animation: fade-in .2s var(--ease) both; }
+  .done-content { display: grid; justify-items: center; gap: 12px; }
+  .done-check { display: grid; place-items: center; width: 40px; height: 40px; margin-top: 8px; border-radius: 50%; background: var(--new-t); color: var(--new); }
+  .done-check svg { width: 20px; height: 20px; }
+  #done h1 { font-size: 34px; font-weight: 800; line-height: 1.15; letter-spacing: -.035em; }
+  #done h1:focus { outline: none; }
+  #done p { color: var(--muted); }
+  #done-choice { font-size: 12px; }
+  @keyframes delivery-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  #node-details .popover.compact { gap: 5px; padding: 8px 10px; }
+  #node-details .popover.compact .popover-footer { gap: 2px; }
+  #node-details .popover.compact .popover-footer > button { padding-block: 5px; }
+  .popover-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .popover h2 { font: 600 18px/22px var(--mono); letter-spacing: -.02em; }
+  .popover .caption { text-align: right; color: var(--muted); font-size: 12px; line-height: 16px; }
+  .popover-list { position: relative; display: grid; min-height: 0; }
+  .popover-list.more::after { content: ''; position: absolute; inset: auto 8px 0 0; height: 8px; background: linear-gradient(transparent, var(--panel)); pointer-events: none; }
+  .popover ul { display: grid; align-content: start; gap: 8px; font-size: 13px; line-height: 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
+  .popover-footer { display: grid; gap: 6px; }
+  .popover-more { min-height: 16px; color: var(--muted); font-size: 12px; line-height: 16px; }
+  .popover .value { color: var(--muted); text-align: right; font: 600 12px/16px var(--sans); }
+  .popover .value.yours { color: var(--yours); }
+  .popover .value .chip { margin-left: 6px; }
+  .popover button { padding: 9px 12px; border: 0; border-radius: 9px; background: var(--ink); color: var(--on-accent); font-size: 13px; line-height: 18px; font-weight: 700; }
+  .popover .decision-jump { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 1fr); align-items: baseline; gap: 8px; width: 100%; padding: 5px 6px; text-align: left; background: transparent; color: var(--ink); font-weight: 500; }
+  .popover .decision-jump > :first-child { overflow-wrap: normal; }
+  .popover .decision-jump:hover { background: var(--raised); }
+  .popover .decision-jump:focus-visible { outline-offset: -2px; }
+  #pipeline-more-list { top: calc(100% + 6px); width: min(320px, 100%); max-height: min(240px, calc(100dvh - var(--bar-height) - 120px)); grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 12px; }
+  #pipeline-more-list .decision-jump { display: block; }
+  .flash { animation: flash .35s var(--ease); }
+  @keyframes flash { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 3px transparent; } }
+  .pick-pop { animation: pick-pop .23s var(--ease); }
+  @keyframes pick-pop { 45% { transform: scale(1.04); } }
+  .draw-check path { animation: draw-check .16s var(--ease) both; stroke-dasharray: 12; }
+  @keyframes draw-check { from { stroke-dashoffset: 12; } to { stroke-dashoffset: 0; } }
+  .change-in { animation: change-in .22s var(--ease) both; }
+  @keyframes change-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+  .count-wrap { position: relative; }
+  .count-wrap > b { display: inline-block; }
+  .count-wrap > .count-overlay { position: absolute; inset: 0; white-space: nowrap; pointer-events: none; }
+  .count-wrap > .counting { opacity: 0; }
+  .metrics .compact-note { display: none; color: var(--muted); font-size: 12px; line-height: 16px; }
+  .need-release { position: relative; }
+  .need-release::after { content: ''; position: absolute; inset: 0; border: 1.5px dashed var(--rem); border-radius: 12px; pointer-events: none; animation: fade-out .28s var(--ease) both; }
+  .filter-in { animation: fade-in .12s var(--ease) both; }
+  .send-sheen::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(108deg, transparent 42%, #FFFFFF73 50%, transparent 58%) 150% 0 / 230% 100%; pointer-events: none; animation: sheen .7s var(--ease) both; }
+  @keyframes sheen { to { background-position: -50% 0; } }
+  .send-ring::after, .node-ring::after { content: ''; position: absolute; inset: 0; border: 1.5px solid var(--accent); border-radius: inherit; pointer-events: none; animation: ring .5s var(--ease) both; }
+  .node-ring::after { border-color: var(--yours); animation-duration: .35s; }
+  @keyframes ring { from { opacity: .5; transform: scale(1); } to { opacity: 0; transform: scale(1.05, 1.23); } }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fade-out { to { opacity: 0; } }
+  @media (width < 1280px) {
+    .shell { grid-template-columns: 320px minmax(0, 1fr); }
+    .rail-section, .rail-section.tally, #send-block { padding-inline: 18px; }
+    .metric-cost-full { display: none; }
+    .metric-cost-short { display: inline; }
+    #rail[data-metrics="full"] .metric:has(.metric-cost-short) { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 6px; }
+    #rail[data-metrics="full"] .metric:has(.metric-cost-short) > .label { font-size: 11px; white-space: nowrap; }
+    #rail[data-metrics="full"] .metric:has(.metric-cost-short) > .values { gap: 6px; font-size: 13px; }
+    #rail[data-metrics="full"] .metric:has(.metric-cost-short) > p { grid-column: 1 / -1; }
+    .tallies { gap: 6px; }
+    .tallies > div { padding-inline: 8px; }
+  }
+  @media (max-width: 1180px) {
+    main { --main-inline-padding: 28px; }
+  }
+  #rail:is([data-metrics="small"], [data-metrics="tight"]) .rail-section.tally { padding-block: 12px; gap: 8px; }
+  #rail:is([data-metrics="small"], [data-metrics="tight"]) #send-block { padding-block: 10px; }
+  #rail:not([data-metrics="full"]) .metrics { padding-block: 12px; gap: 5px; }
+  #rail[data-metrics="medium"] .metric:not(.hero) { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 9px; gap: 6px; }
+  #rail:is([data-metrics="small"], [data-metrics="tight"]) .metric { display: flex; align-items: center; gap: 6px; height: 34px; padding: 6px 9px; }
+  #rail[data-metrics="medium"] .metric:not(.hero) > .label, #rail:is([data-metrics="small"], [data-metrics="tight"]) .metric > .label, #rail:is([data-metrics="small"], [data-metrics="tight"]) .hero-head .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #rail:is([data-metrics="small"], [data-metrics="tight"]) .hero-head { flex: 1; min-width: 0; justify-content: flex-start; gap: 4px; container: metric-heading / inline-size; }
+  #rail[data-metrics="medium"] .metric:not(.hero) .values, #rail:is([data-metrics="small"], [data-metrics="tight"]) .metric .values { flex: none; max-width: 100%; margin-inline-start: auto; }
+  #rail[data-metrics="medium"] .metric:not(.hero) .label, #rail:is([data-metrics="small"], [data-metrics="tight"]) .metric .label { font-size: 11px; }
+  #rail:not([data-metrics="full"]) .metric :is(.bars, p) { display: none; }
+  #rail[data-metrics="medium"] .metric:not(.hero) .chip, #rail:is([data-metrics="small"], [data-metrics="tight"]) .metric .chip:not(.compact-timing), #rail:is([data-metrics="full"], [data-metrics="medium"]) .compact-timing { display: none; }
+  #rail .hero .compact-timing { flex: none; min-height: 0; padding: 1px 6px; font-size: 10px; line-height: 14px; }
+  @container metric-heading (width < 145px) {
+    #rail .hero .compact-timing:not(.untimed-tag) { display: none; }
+  }
+  #rail[data-metrics="medium"] .metric:not(.hero) .values, #rail:is([data-metrics="small"], [data-metrics="tight"]) .metric .values { gap: 6px; font-size: 13px; }
+  #rail:is([data-metrics="small"], [data-metrics="tight"]) .hero .values b { font-size: inherit; line-height: inherit; letter-spacing: -.01em; }
+  .hero .values .comparison { order: 1; }
+  .hero .values .comparison-arrow { display: none; }
+  #rail:is([data-metrics="small"], [data-metrics="tight"]) .hero .values .comparison { order: 0; text-decoration: none; }
+  #rail:is([data-metrics="small"], [data-metrics="tight"]) .hero .values .comparison-arrow { display: inline; }
+  #rail:not([data-metrics="full"]) .compact-note { display: block; height: 16px; }
+  #rail:not([data-metrics="tight"]) .tally-short { display: none; }
+  #rail[data-metrics="tight"] .rail-section.tally { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding-block: 8px; }
+  #rail[data-metrics="tight"] .tally :is(h2, .total-label, .tally-long) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #rail[data-metrics="tight"] .total strong { font-size: 30px; line-height: 32px; }
+  #rail[data-metrics="tight"] .tallies { gap: 4px; }
+  #rail[data-metrics="tight"] .tallies > div { display: flex; justify-content: center; align-items: baseline; gap: 3px; padding: 3px 5px; font-size: 10px; line-height: 14px; }
+  #rail[data-metrics="tight"] .tallies b { font-size: 12px; line-height: 14px; }
+  #rail[data-metrics="tight"] .rail-section:not(.tally) { padding-block: 8px; }
+  #rail[data-metrics="tight"] .rail-summary { gap: 6px; }
+  #rail[data-metrics="tight"] .metric { height: 28px; padding: 3px 6px; }
+  #rail[data-metrics="tight"] .metric .values { gap: 4px; font-size: 12px; }
+  #rail[data-metrics="tight"] #send-block { padding-block: 8px; gap: 5px; }
+  #rail[data-metrics="tight"] #send { height: 36px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="bsp-wordmark" viewBox="0 70 2108 680"><path fill="currentColor" d="M 2004.5 104 L 2008 105.5 L 2008 205.5 L 2009 206.5 L 2009 229.5 L 2008 232 L 1997.5 234 L 1994.5 236 L 1990.5 236 L 1987.5 238 L 1983.5 238 L 1967.5 244 L 1963.5 244 L 1960.5 246 L 1950.5 248 L 1944 251.5 L 1944 777.5 L 1941.5 778 L 1927.5 772 L 1924.5 772 L 1922.5 770 L 1919.5 770 L 1911.5 766 L 1897.5 762 L 1895.5 760 L 1892.5 760 L 1884.5 756 L 1870.5 752 L 1868.5 750 L 1865.5 750 L 1857.5 746 L 1843.5 742 L 1839 738.5 L 1840 278.5 L 1837.5 277 L 1822.5 280 L 1815.5 280 L 1809.5 282 L 1801.5 282 L 1796.5 284 L 1788.5 284 L 1783.5 286 L 1776.5 286 L 1775 284.5 L 1775 263.5 L 1776 262.5 L 1776 183.5 L 1777.5 182 L 1798.5 176 L 1806.5 172 L 1809.5 172 L 1835.5 162 L 1862.5 154 L 1864.5 152 L 1891.5 144 L 1899.5 140 L 1902.5 140 L 1928.5 130 L 1955.5 122 L 1963.5 118 L 1984.5 112 L 2004.5 104 Z  M 128.5 105 L 146.5 110 L 154.5 114 L 169.5 118 L 177.5 122 L 192.5 126 L 200.5 130 L 203.5 130 L 229.5 140 L 244.5 144 L 252.5 148 L 273.5 154 L 275.5 156 L 284.5 158 L 318.5 174 L 336 186 Q 334.9 188.7 337.5 188 Q 351.2 198.8 360 214.5 L 366 226.5 L 366 229.5 L 368 231.5 L 368 234.5 L 372 243.5 L 374 254.5 L 376 258.5 L 376 263.5 L 378 267.5 L 381 295.5 L 382 296.5 L 382 337.5 L 380 344.5 L 380 352.5 L 378 356.5 L 378 362.5 L 374 372.5 L 374 376.5 L 372 378.5 L 372 381.5 L 362 399.5 L 350.5 412 L 342.5 418 L 340 418 L 340 422 L 341.5 422 L 357 436.5 L 372 457.5 L 378 470.5 L 382 484.5 Q 381.1 491.9 384 495.5 L 384 503.5 L 386 509.5 L 387 530.5 L 388 531.5 L 388 574.5 L 387 575.5 L 386 596.5 L 384 602.5 L 382 620.5 L 372 655.5 L 356 688.5 L 336 714 L 334 714 L 334 716 L 332 716 Q 333.1 718.7 330.5 718 L 318.5 728 L 300.5 738 L 297.5 738 L 295.5 740 L 292.5 740 L 284.5 744 L 281.5 744 L 273.5 748 L 270.5 748 L 262.5 752 L 259.5 752 L 251.5 756 L 248.5 756 L 240.5 760 L 237.5 760 L 229.5 764 L 226.5 764 L 218.5 768 L 215.5 768 L 207.5 772 L 204.5 772 L 196.5 776 L 193.5 776 L 185.5 780 L 182.5 780 L 174.5 784 L 171.5 784 L 163.5 788 L 160.5 788 L 152.5 792 L 149.5 792 L 128.5 800 L 127 798.5 L 127 106.5 L 128.5 105 Z M 233 241 L 230 244 L 230 371 L 234 374 Q 240 373 243 376 L 255 376 L 269 372 L 274 367 L 274 361 L 276 355 L 277 336 L 278 335 L 278 287 L 276 277 L 276 268 Q 273 265 274 259 L 271 255 L 263 248 L 254 244 Q 248 245 247 242 L 233 241 Z M 234 472 L 230 475 L 230 646 L 233 648 L 246 647 L 257 644 L 270 635 L 278 625 L 282 616 L 284 608 L 284 597 L 285 596 L 284 526 L 282 518 L 282 505 Q 279 500 280 492 L 276 484 Q 277 481 274 482 L 274 480 L 268 476 L 255 472 L 234 472 Z  M 418 198 L 432.5 200 L 436.5 202 L 441.5 202 L 444.5 204 L 458.5 206 L 462.5 208 L 475.5 210 L 479.5 212 L 484.5 212 L 487.5 214 Q 493.8 213.2 496.5 216 L 501.5 216 L 505.5 218 L 516.5 220 L 518 221.5 L 517 676 L 418 701 L 418 198 Z  M 1649.5 213 L 1670.5 213 L 1671.5 214 L 1684.5 214 Q 1687.4 216.6 1693.5 216 L 1707.5 222 L 1726 236 L 1726 238 Q 1728.7 236.9 1728 239.5 L 1734 246.5 L 1744 263.5 L 1750 284.5 Q 1748.3 290.7 1751 292.5 L 1751 405.5 L 1750 406.5 L 1750 608.5 L 1744 632.5 L 1742 634.5 L 1738 645.5 L 1728 660 Q 1725.3 658.9 1726 661.5 L 1718 668 Q 1719.1 670.7 1716.5 670 L 1705.5 678 L 1689.5 684 L 1683.5 684 L 1676.5 686 L 1640.5 686 L 1633.5 684 L 1627.5 684 L 1622.5 682 L 1617.5 682 L 1606.5 678 L 1602.5 678 L 1589.5 672 L 1586.5 672 L 1556.5 656 L 1540 644 L 1540 642 L 1538 642 Q 1539.1 639.3 1536.5 640 Q 1519.5 625 1508 604.5 L 1498 579.5 Q 1498.7 573.8 1496 571.5 L 1496 563.5 L 1494 557.5 L 1494 332.5 L 1496 327.5 L 1496 320.5 L 1498 312.5 L 1508 289.5 Q 1519.1 269.6 1536.5 256 L 1555.5 242 L 1588.5 226 L 1591.5 226 L 1607.5 220 L 1611.5 220 L 1614.5 218 L 1619.5 218 L 1636.5 214 L 1648.5 214 L 1649.5 213 Z M 1621 301 L 1614 304 L 1604 313 Q 1605 315 1602 314 L 1596 325 L 1596 573 L 1600 581 L 1604 585 L 1606 588 L 1621 598 L 1626 598 L 1633 596 L 1640 592 L 1648 582 L 1648 525 L 1649 524 L 1649 408 L 1648 407 L 1648 340 L 1647 339 L 1647 318 L 1646 313 Q 1639 301 1621 301 Z  M 633.5 246 L 674.5 246 L 680.5 248 L 688.5 248 Q 692.1 250.9 699.5 250 L 703.5 252 L 708.5 252 Q 710.2 254.8 715.5 254 L 718.5 256 L 722.5 256 Q 729.3 260.7 739.5 262 L 759.5 272 Q 773.6 280.9 784 293.5 L 796 311.5 L 804 330.5 L 804 334.5 L 806 337.5 Q 805.1 344.9 808 348.5 L 808 375.5 Q 805.1 379.1 806 386.5 L 803.5 390 Q 796.8 387.7 786.5 389 L 785.5 388 L 759.5 388 L 758.5 387 L 745.5 387 L 744.5 386 L 717.5 386 L 713 385 L 712 382.5 L 712 366.5 L 710 356.5 L 710 338.5 L 708 332 Q 705.3 333.1 706 330.5 Q 700 323.5 690.5 320 L 681.5 319 L 668.5 322 L 658 328 L 656 332.5 L 656 557.5 L 661.5 566 L 674.5 574 L 688.5 575 Q 700.4 570.9 707 561.5 L 712 551.5 L 712 518.5 L 713 517.5 L 714 485.5 L 709.5 483 L 694.5 482 L 685.5 480 L 684 478.5 L 685 417.5 L 686.5 416 L 723.5 417 L 724.5 418 L 801.5 419 Q 803 421.5 808.5 420 L 810 421.5 L 809 619.5 L 808 622 L 791.5 628 Q 784.8 627.3 781.5 630 L 772.5 630 L 764 622.5 L 762 618 Q 759.3 619.1 760 616.5 L 752 604 L 746 608.5 L 746 610 L 744 610 Q 745.1 612.7 742.5 612 Q 730.1 625.6 713.5 635 L 690.5 646 L 677.5 650 L 672.5 650 L 668.5 652 L 661.5 652 L 653.5 654 L 635.5 654 L 634.5 653 L 621.5 652 L 601.5 646 Q 587.3 639.3 578 627.5 L 570 616.5 L 564 604.5 L 562 596.5 L 560 594.5 L 560 590.5 L 556 577.5 L 555 536.5 L 554 535.5 L 554 365.5 L 555 364.5 L 556 316.5 Q 558.7 313.2 558 306.5 L 566 287.5 Q 574.6 272.6 587.5 262 L 599.5 254 L 602.5 254 L 609.5 250 Q 615.2 250.7 617.5 248 L 632.5 247 L 633.5 246 Z  M 1450.5 253 L 1454 254.5 L 1454 642.5 L 1452.5 644 L 1446.5 642 Q 1436.9 643.1 1431.5 640 L 1421.5 640 L 1415.5 638 L 1406.5 638 L 1400.5 636 L 1391.5 636 L 1385.5 634 L 1361.5 632 L 1355 630 L 1355 466.5 L 1353.5 465 L 1305.5 466 L 1303 467 L 1303 622.5 L 1301.5 624 L 1287.5 624 L 1276.5 622 L 1258.5 622 L 1247.5 620 L 1229.5 620 L 1218.5 618 L 1204.5 618 L 1203 616.5 L 1203 279.5 L 1204.5 278 L 1216.5 278 L 1227.5 276 L 1246.5 276 L 1247.5 275 L 1257.5 275 L 1258.5 274 L 1277.5 274 L 1288.5 272 L 1301 272 L 1301 283.5 L 1302 284.5 L 1302 362.5 L 1303 363.5 L 1303 393.5 L 1304 396 L 1354 397 L 1354 266.5 L 1355.5 265 L 1369.5 264 L 1375.5 262 L 1385.5 262 L 1391.5 260 L 1401.5 260 L 1407.5 258 L 1417.5 258 L 1424.5 256 L 1433.5 256 L 1440.5 254 L 1449.5 254 L 1450.5 253 Z  M 1027.5 277 L 1068.5 278 L 1074.5 280 L 1082.5 280 L 1088.5 282 L 1094.5 282 L 1098.5 284 L 1103.5 284 L 1127.5 294 L 1146 309.5 L 1156 323.5 L 1162 337.5 L 1162 341.5 L 1166 355.5 L 1166 376.5 L 1164.5 378 L 1070.5 378 L 1068 372.5 L 1068 364.5 Q 1065 361.5 1066 354.5 L 1062 344.5 L 1059.5 342 L 1055.5 340 L 1035.5 340 Q 1027.9 341.4 1024 346.5 L 1022 349.5 L 1021 358.5 L 1024 368.5 L 1030 378 L 1032 378 L 1032 380 L 1034 380 Q 1032.9 382.7 1035.5 382 L 1041.5 387 L 1097.5 420 L 1118.5 434 Q 1135.9 446.6 1150 462.5 L 1160 477.5 L 1168 496.5 L 1170 506.5 L 1171 527.5 L 1170 528.5 L 1170 541.5 L 1162 567.5 Q 1154.3 582.8 1142.5 594 L 1130.5 603 L 1116.5 610 L 1112.5 610 L 1102.5 614 L 1093.5 614 L 1086.5 616 L 1068.5 616 L 1067.5 617 L 1026.5 617 L 1025.5 616 L 1011.5 616 Q 1006.9 613.1 998.5 614 L 994.5 612 L 989.5 612 Q 987.8 609.2 982.5 610 L 959.5 600 L 948 592 Q 949.1 589.3 946.5 590 L 934 574.5 L 928 559.5 Q 928.6 553.4 926 550.5 L 925 531.5 L 924 530.5 L 924 494.5 L 923 492.5 L 924 490 L 1020.5 490 L 1022 491.5 L 1022 509.5 L 1024 519.5 L 1024 534.5 Q 1026.9 539.1 1026 547.5 L 1030.5 552 L 1040.5 556 L 1056.5 556 L 1066 550.5 L 1070 542.5 Q 1069.4 536.4 1072 533.5 L 1072 521.5 L 1068 506.5 L 1062 496 Q 1059.3 497.1 1060 494.5 L 1052.5 488 L 960.5 428 L 948 417.5 L 944 412.5 Q 931.9 400.6 926 382.5 Q 926.8 376.2 924 373.5 L 924 350.5 L 930 330.5 L 944 308 L 962.5 294 L 979.5 286 L 1000.5 280 Q 1008.5 281 1012.5 278 L 1026.5 278 L 1027.5 277 Z  M 696 756 L 727.5 756 L 738.5 760 L 744 765.5 L 750 778.5 L 750 800.5 Q 747 813.5 737.5 820 L 733.5 822 L 719.5 823 L 717 825.5 L 717 844.5 L 715.5 846 L 696.5 846 L 696 843.5 L 695 842.5 L 695 759.5 L 696 756 Z M 718 778 L 717 782 L 717 799 L 718 801 L 727 800 L 728 799 Q 727 794 729 793 L 728 780 L 725 778 L 718 778 Z  M 790.5 756 L 809.5 756 L 810 757.5 L 811 758.5 L 811 843.5 L 810 846 L 790.5 846 L 789 844.5 L 789 757.5 L 790.5 756 Z  M 873.5 756 L 883.5 756 L 890.5 758 L 899 764.5 L 904 774.5 L 905 784.5 L 901.5 787 L 885.5 792 L 884 790.5 L 882 780.5 L 879.5 778 Q 874.5 777.5 874 781.5 L 873 794.5 L 872 795.5 L 872 806.5 L 873 807.5 L 874 820.5 L 877.5 824 Q 881.5 824.5 882 821.5 L 884 811.5 L 885.5 810 L 898.5 814 L 905 817.5 L 904 828.5 L 900 836.5 L 894.5 842 L 883.5 846 L 873.5 846 Q 863.8 844.2 858 838.5 L 852 826.5 L 850 795.5 L 851 794.5 L 852 775.5 L 859 762 L 873.5 756 Z  M 942.5 756 L 994.5 756 L 996 757.5 L 996 778 L 981.5 778 L 980 779.5 L 980 843.5 L 977.5 846 L 959.5 846 L 958 844.5 L 958 780.5 L 955.5 778 L 942.5 778 L 941 776.5 L 941 757.5 L 942.5 756 Z  M 1035.5 756 L 1053.5 756 L 1056 758.5 L 1056 817.5 L 1060.5 824 L 1064 822.5 L 1066 819.5 Q 1064.5 814 1067 812.5 L 1067 757.5 L 1068.5 756 L 1087.5 756 L 1088 757.5 L 1089 758.5 L 1089 813.5 L 1088 814.5 L 1088 824.5 Q 1085.4 825.9 1086 830.5 L 1077.5 842 L 1066.5 846 L 1055.5 846 L 1048.5 844 L 1040 836.5 L 1036 829.5 Q 1036.7 823.8 1034 821.5 L 1034 757.5 L 1035.5 756 Z  M 1131.5 756 L 1161.5 756 Q 1173.5 758 1179 766.5 L 1184 777.5 L 1185 793.5 L 1182 807.5 L 1177 814.5 L 1176 819.5 L 1180 828.5 L 1180 832.5 L 1182 835.5 L 1184 844.5 L 1182.5 846 L 1163.5 846 L 1160 840.5 L 1160 836.5 L 1156 827.5 L 1156 824 L 1152 824.5 L 1152 842.5 L 1149.5 846 L 1130.5 846 L 1130 845.5 L 1130 757.5 L 1131.5 756 Z M 1152 778 L 1152 800 Q 1153 803 1160 801 L 1163 796 Q 1165 786 1162 781 Q 1159 777 1152 778 Z  M 1225.5 756 L 1277.5 756 L 1279 757.5 L 1280 759.5 L 1280 775.5 L 1279 778 L 1247.5 778 L 1246 779.5 L 1246 788.5 L 1247.5 790 L 1272 790 L 1272 812 L 1247.5 812 L 1246 813.5 L 1246 822.5 L 1247.5 824 L 1278.5 824 L 1279 825.5 L 1280 826.5 L 1280 842.5 L 1277.5 846 L 1225.5 846 L 1224 844.5 L 1224 757.5 L 1225.5 756 Z  M 1339.5 756 L 1349.5 756 L 1356.5 758 L 1368 766.5 L 1372 774.5 L 1372 782 L 1361.5 786 L 1351.5 788 Q 1348.8 786.8 1350 781.5 L 1346.5 778 Q 1341 777 1340 780.5 L 1339 785.5 L 1342.5 790 L 1345.5 792 L 1354.5 794 L 1368 802 L 1372 810.5 L 1372 826.5 L 1366 838 L 1364 838 Q 1365.1 840.7 1362.5 840 Q 1355.2 847.2 1339.5 846 L 1328.5 842 L 1322 836.5 Q 1316.5 830.8 1317 820 L 1337.5 814 L 1341.5 823 L 1346.5 824 Q 1351.2 822.7 1350 815.5 L 1348 812 L 1326.5 804 L 1320 797.5 Q 1315.5 791 1317 778.5 Q 1319.3 765.8 1328.5 760 L 1339.5 756 Z "/></symbol></svg>
+<header class="topbar" id="topbar" hidden>
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M1 7 V1 H7 M15 1 H21 V7 M21 15 V21 H15 M7 21 H1 V15" fill="none" stroke="#FFD843" stroke-width="2"/><circle cx="11" cy="11" r="3.6" fill="#FFD843"/></svg>
+    <b>CI Lens</b><a class="byline" href="https://bigshotpictures.com/" target="_blank" rel="noopener">by <svg viewBox="0 70 2108 680" role="img" aria-label="Big Shot Pictures"><use href="#bsp-wordmark"/></svg></a><span class="slash" aria-hidden="true">/</span><span id="repo"></span>
+  </div>
+  <ol class="steps" aria-label="CI Lens steps">
+    <li><span class="step done" aria-label="Done">✓</span>Facts</li>
+    <li><span class="step done" aria-label="Done">✓</span>Audit</li>
+    <li aria-current="step"><span class="step">3</span>Decisions</li>
+    <li><span class="step">4</span>Report</li>
+  </ol>
+  <div class="revision"><span id="base"></span><span id="round" class="chip blue"></span></div>
+</header>
+<div class="shell" id="board" hidden>
+  <aside id="rail" aria-label="Decision summary"><div id="rail-body"></div><div id="send-block"></div></aside>
+  <main id="main">
+    <header id="main-head">
+      <div id="headline"></div>
+    </header>
+    <div id="toolbar" class="filters">
+      <div id="filter-controls">
+        <div id="filters" class="pills" role="group" aria-label="Filter decisions"></div>
+        <nav id="tabs" class="pills" aria-label="Board views">
+          <button type="button" id="tab-decisions" data-act="tab" data-key="decisions" aria-controls="decisions">Decisions <span class="mono"></span></button>
+          <button type="button" id="tab-pipeline" data-act="tab" data-key="pipeline" aria-controls="pipeline">Pipeline <span class="mono"></span></button>
+        </nav>
+      </div>
+      <div id="filter-details">
+        <nav class="anchors" aria-label="Decision sections"></nav>
+        <div class="pick-key"></div>
+      </div>
+    </div>
+    <div id="decisions"></div>
+    <section id="pipeline" aria-label="Pipeline diagram" hidden>
+      <div class="pipeline-controls">
+        <div class="pipeline-changes" aria-label="Pipeline-wide changes"></div>
+        <div class="pan-controls" hidden>
+          <button type="button" class="pan-button" id="pan-left" data-act="pan" data-key="left" aria-controls="canvas" aria-label="Pan left one column" hidden></button>
+          <button type="button" class="pan-button" id="pan-right" data-act="pan" data-key="right" aria-controls="canvas" aria-label="Pan right one column" hidden></button>
+        </div>
+      </div>
+      <div id="pipeline-body">
+        <div id="other-lane-label" class="stage other-lane-label" hidden>Not on every PR</div>
+        <div id="canvas" tabindex="0" role="region" aria-label="Scrollable pipeline"></div>
+        <div id="node-details"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<main id="done" hidden>
+  <div class="done-content">
+    <div class="brand"><b>CI Lens</b><a class="byline" href="https://bigshotpictures.com/" target="_blank" rel="noopener">by <svg viewBox="0 70 2108 680" role="img" aria-label="Big Shot Pictures"><use href="#bsp-wordmark"/></svg></a></div>
+    <span class="done-check" aria-hidden="true"></span>
+    <h1 tabindex="-1">You can close this tab.</h1>
+    <p>Check with your agent: the report is on its way.</p>
+    <p id="done-choice" class="mono"></p>
+  </div>
+</main>
+<dialog id="delivery" aria-labelledby="delivery-title">
+  <form>
+    <h2 id="delivery-title">Where does the report go?</h2>
+    <div class="card-grid" role="group" aria-label="Report delivery"></div>
+    <p id="delivery-exposure" hidden></p>
+    <div class="check-list"><label class="opt"><input type="checkbox" id="delivery-open" checked><b>Open the report in my browser when it is ready</b></label></div>
+    <p id="delivery-error" role="alert" hidden>The agent is not listening. Ask it to start the board again.</p>
+    <div class="delivery-actions">
+      <button type="button" class="text-button" id="delivery-cancel">Cancel</button>
+      <button type="submit" id="delivery-send">Write the report</button>
+    </div>
+  </form>
+</dialog>
+<div id="option-popover" hidden></div>
+<main id="not-running" hidden>The board is not running. Start it with scripts/board.py.</main>
+<script>
+const $ = selector => document.querySelector(selector);
+const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = value => String(value).replace(/[&<>"']/g, char => entities[char]);
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const chip = (type, label) => `<span class="chip ${type}">${esc(label)}</span>`;
+const dot = (type = '') => `<span class="dot ${type}" aria-hidden="true"></span>`;
+const check = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.2 L4.2 7.4 L8 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const undoIcon = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 2.5 6.5 6 10M3 6.5h6.2a3.2 3.2 0 0 1 0 6.4H8"/></svg>';
+const caret = '<svg class="caret" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 L7.5 6 L4.5 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const lock = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="6.2" width="8" height="5.6" rx="1.4"/><path d="M4.8 6.2 V4.6 a2.2 2.2 0 0 1 4.4 0 V6.2" stroke-linecap="round"/></svg>';
+const trigger = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="6" cy="6" r="1.4" fill="currentColor"/></svg>';
+const shield = '<svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M7 1 L13 3.5 V8 C13 11.5 10.4 14 7 15 C3.6 14 1 11.5 1 8 V3.5 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+const outbound = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 H8.5 V7 M8.5 1.5 L2 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const link = (value, label = value?.label, inPopover = false) => value && /^https?:\/\//.test(value.url)
+  ? `<a class="link" href="${esc(value.url)}" target="_blank" rel="noopener"${inPopover ? ' tabindex="-1"' : ''}${label === value.label ? '' : ` aria-label="${esc(value.label)}"`}>${esc(label)}${outbound}</a>` : '';
+
+function repeatedOptionUrls(decision) {
+  const seen = new Set(), repeated = new Set();
+  if (decision.learn) seen.add(decision.learn.url);
+  for (const part of decision.parts) for (const option of part.options) {
+    if (!option.link) continue;
+    const { url } = option.link;
+    if (seen.has(url)) repeated.add(url);
+    else seen.add(url);
+  }
+  return repeated;
+}
+
+function decisionLinks(decision, repeated = repeatedOptionUrls(decision)) {
+  const links = new Map();
+  if (decision.learn) links.set(decision.learn.url, decision.learn);
+  for (const part of decision.parts) for (const { link: value } of part.options) {
+    if (value && (decision.view === 'row' || repeated.has(value.url)) && !links.has(value.url)) links.set(value.url, value);
+  }
+  return [...links.values()].map(value => link(value)).join('');
+}
+const signalParts = [['tool', 'Tool'], ['runs', 'Runs on'], ['starts', 'Starts with']];
+const ui = { tab: location.hash === '#pipeline' ? 'pipeline' : 'decisions', filter: 'all', folds: new Map(), signals: new Set(), settled: false, node: null, keyboardNode: false, send: '', posting: false };
+let board, picks, firstPicks, decisionsById, model;
+const deliveryDialog = $('#delivery');
+const deliveryDestinations = { ignored: 'ignored files', local: 'local files', pr: 'pull request' };
+let descriptions = 0;
+let visibleDiagram = null;
+let requestedPan = 0;
+let appliedPan = 0;
+let focusPanFrame = 0;
+let diagramColumnWidths;
+let laneFade = null;
+let beforeReset = null;
+let decisionsScroll = 0;
+let pinnedAnchor = null;
+let restoringNodeFocus = false;
+const metricKeys = ['seconds', 'minutes', 'cost'];
+const minimumDiagramScale = 11 / 12;
+const edgeClearance = 15;
+const edgeRadius = 6;
+const edgeObstaclePadding = 6;
+const sameColumnTrack = 14;
+const laneFadeDuration = 180;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const ease = getComputedStyle(document.documentElement).getPropertyValue('--ease').trim();
+$('.pick-key').innerHTML = `<span>${check} our pick</span><span>${dot()} our pick, when you chose another</span><span class="yours">${check} your change</span><span class="hint">point at an option for details</span>`;
+$('#pan-left').innerHTML = caret;
+$('#pan-right').innerHTML = caret;
+
+const ids = value => Array.isArray(value) ? value : value == null ? [] : [value];
+const valueOf = (decision, part) => picks[decision.id][part.id];
+const hasPick = (decision, part, option) => ids(valueOf(decision, part)).includes(option.id);
+const differs = (a, b) => {
+  const pick = ids(a), reference = ids(b);
+  return pick.length !== reference.length || pick.some(id => !reference.includes(id));
+};
+const pickDiffers = (decision, part) => differs(valueOf(decision, part), part.rec);
+const changedSinceLoad = (decision, part) => differs(valueOf(decision, part), firstPicks[decision.id][part.id]);
+const decisionWaits = decision => (decision.needs ?? []).some(id => {
+  const parent = decisionsById.get(id);
+  return parent.parts.some(part => changedSinceLoad(parent, part));
+});
+const partWaits = (decision, part) => decisionWaits(decision) || startsWaiting(decision, part);
+const partChanged = (decision, part) => !partWaits(decision, part) && pickDiffers(decision, part);
+const unansweredParts = decision => decision.optional ? [] : decision.parts.filter(part => !startsWaiting(decision, part) && !ids(valueOf(decision, part)).length);
+const changed = decision => decision.parts.some(part => partChanged(decision, part));
+const isNew = decision => board.meta.round > 1 && decision.round === board.meta.round;
+const selectedOptions = (decision, part) => partWaits(decision, part) ? [] : part.options.filter(option => hasPick(decision, part, option));
+const answerLabel = decision => decisionWaits(decision) ? waitingText
+  : decision.parts.flatMap(part => selectedOptions(decision, part).map(option => option.label)).join(' · ') || 'No pick';
+const decisionName = decision => decision.short ?? decision.title;
+const isJob = node => 'seconds' in node;
+const nodeKind = node => node.kind ?? (isJob(node) ? 'job' : 'setting');
+
+function load(data) {
+  board = data;
+  diagramColumnWidths = new Map();
+  for (const node of data.pipeline.nodes) {
+    const width = nodeWidths[nodeKind(node)];
+    diagramColumnWidths.set(node.col, Math.max(width, diagramColumnWidths.get(node.col) ?? 0));
+  }
+  model = null;
+  visibleDiagram = null;
+  beforeReset = null;
+  decisionsScroll = 0;
+  pinnedAnchor = null;
+  decisionsById = new Map(data.decisions.map(decision => [decision.id, decision]));
+  firstPicks = Object.fromEntries(data.decisions.map(decision => [decision.id, Object.fromEntries(decision.parts.map(part => {
+    const first = Object.hasOwn(part, 'picked') ? part.picked : part.rec;
+    return [part.id, part.multi && (first != null || !decision.optional) ? ids(first) : first];
+  }))]));
+  picks = structuredClone(firstPicks);
+  recommendedUntimed = untimedPrJobs(applyEffects(true).nodes);
+  ui.filter = data.meta.round > 1 ? 'new' : 'all';
+  ui.folds.clear();
+  ui.signals.clear();
+  ui.settled = false;
+  ui.node = null;
+  ui.send = '';
+  prepareDelivery(data.meta);
+  $('#repo').textContent = data.meta.repo;
+  $('#base').textContent = data.meta.base;
+  $('#round').textContent = `Round ${data.meta.round}`;
+  $('#topbar').hidden = false;
+  $('#board').hidden = false;
+  render();
+  fitRail();
+  $('#rail-body').scrollTop = 0;
+  scrollMain(null, { immediate: true });
+}
+
+function applyEffects(recommended = false) {
+  const nodes = new Map(board.pipeline.nodes.map(node => [node.id, { lane: 'pr', ...node }]));
+  const shapedBy = new Map();
+  const yours = new Set();
+  const wide = new Set();
+  let rate = board.meta.rate;
+  let pickedEdges = board.pipeline.edges;
+  let timingUnmeasured = false;
+  const addedSeconds = new Map();
+  const removed = new Map();
+  const associate = (id, decision) => {
+    if (!shapedBy.has(id)) shapedBy.set(id, new Set());
+    shapedBy.get(id).add(decision);
+  };
+  for (const decision of board.decisions) {
+    const linkedNodes = decision.nodes ?? [];
+    const affectedNodes = new Set();
+    let hasRate = false;
+    for (const id of linkedNodes) associate(id, decision);
+    for (const part of decision.parts) {
+      const waiting = !recommended && partWaits(decision, part);
+      for (const option of part.options) {
+        if (!option.effect) continue;
+        const picked = recommended || waiting ? ids(part.rec).includes(option.id) : hasPick(decision, part, option);
+        if (picked && option.effect.unmeasured === true) timingUnmeasured = true;
+        if (picked && Object.hasOwn(option.effect, 'edges')) pickedEdges = option.effect.edges;
+        if (Object.hasOwn(option.effect, 'rate')) {
+          hasRate = true;
+          if (picked) rate = option.effect.rate;
+        }
+        for (const [id, seconds] of Object.entries(option.effect.add ?? {})) {
+          associate(id, decision);
+          if (!waiting) affectedNodes.add(id);
+          if (picked) addedSeconds.set(id, (addedSeconds.get(id) ?? 0) + seconds);
+        }
+        for (const [id, effect] of Object.entries(option.effect.nodes ?? {})) {
+          associate(id, decision);
+          if (!waiting) affectedNodes.add(id);
+          if (!picked) continue;
+          const node = nodes.get(id);
+          if (Object.hasOwn(effect, 'lane')) {
+            if (effect.lane === 'off' && !ids(part.rec).includes(option.id)) removed.set(id, decision.id);
+            else removed.delete(id);
+          }
+          for (const key of ['lane', 'does', 'change', 'seconds', 'perMinute']) {
+            if (Object.hasOwn(effect, key)) node[key] = effect[key];
+          }
+        }
+      }
+    }
+    const rateOnly = hasRate && !affectedNodes.size;
+    if (rateOnly || linkedNodes.length > 3 || (!linkedNodes.length && !affectedNodes.size)) wide.add(decision.id);
+    if (recommended || !changed(decision)) continue;
+    for (const id of affectedNodes) yours.add(id);
+    if (!rateOnly && linkedNodes.length <= 3) for (const id of linkedNodes) yours.add(id);
+  }
+  for (const [id, seconds] of addedSeconds) {
+    const node = nodes.get(id);
+    if (typeof node.seconds === 'number') node.seconds = Math.max(0, node.seconds + seconds);
+  }
+  const edges = pickedEdges.filter(([a, b]) => nodes.get(a).lane === 'pr' && nodes.get(b).lane === 'pr');
+  return { nodes, edges, shapedBy, yours, wide, rate, removed, timingUnmeasured };
+}
+
+let recommendedUntimed;
+const untimedPrJobs = nodes => new Set([...nodes.values()].filter(node => node.lane === 'pr' && node.seconds === null).map(node => node.id));
+
+function estimatePipeline({ nodes, edges, rate }) {
+  const pr = [...nodes.values()].filter(node => node.lane === 'pr');
+  const incoming = new Map(pr.map(node => [node.id, []]));
+  for (const [from, to] of edges) incoming.get(to).push(from);
+  const paths = new Map();
+  const visiting = new Set();
+  function longestTo(id) {
+    if (paths.has(id)) return paths.get(id);
+    if (visiting.has(id)) return null;
+    visiting.add(id);
+    let prior = { seconds: 0, slowest: null };
+    for (const from of incoming.get(id)) {
+      const candidate = longestTo(from);
+      if (candidate && (candidate.seconds > prior.seconds || (candidate.seconds === prior.seconds && !prior.slowest))) prior = candidate;
+    }
+    const node = nodes.get(id);
+    const path = {
+      seconds: prior.seconds + (node.seconds ?? 0),
+      slowest: isJob(node) && (node.seconds ?? 0) >= (prior.slowest?.seconds ?? 0) ? node : prior.slowest
+    };
+    visiting.delete(id);
+    paths.set(id, path);
+    return path;
+  }
+  let critical = { seconds: 0, slowest: null };
+  let minutes = 0;
+  const unmeasured = [];
+  let addedUntimed = 0;
+  for (const node of pr) {
+    const path = longestTo(node.id);
+    if (path.seconds > critical.seconds || (path.seconds === critical.seconds && !critical.slowest)) critical = path;
+    if (typeof node.seconds === 'number') minutes += Math.ceil(node.seconds / 60) * (node.perMinute ?? 1);
+    else if (node.seconds === null) {
+      unmeasured.push(node.name);
+      if (!recommendedUntimed.has(node.id)) addedUntimed++;
+    }
+  }
+  return {
+    seconds: critical.seconds, minutes, cost: rate == null ? null : Math.round(minutes * board.meta.runsPerMonth * rate * 100) / 100,
+    partial: unmeasured.length > 0, slowest: critical.slowest?.name, unmeasured, addedUntimed
+  };
+}
+
+function boardModel() {
+  const states = new Map();
+  const tally = { rec: 0, yours: 0, needs: 0 };
+  const groups = new Map(board.sections.map(section => [section.id, []]));
+  const changedDecisions = [];
+  const waiting = [];
+  const dependentCounts = new Map();
+  for (const decision of board.decisions) {
+    const yours = changed(decision);
+    const deferred = decisionWaits(decision);
+    const state = !deferred && unansweredParts(decision).length ? 'needs' : yours ? 'yours' : 'rec';
+    if (deferred || decision.parts.some(part => startsWaiting(decision, part))) waiting.push(decision.id);
+    for (const id of decision.needs ?? []) dependentCounts.set(id, (dependentCounts.get(id) ?? 0) + 1);
+    states.set(decision.id, state);
+    tally[state]++;
+    groups.get(decision.section).push(decision);
+    if (yours) changedDecisions.push(decision.id);
+  }
+  const opens = board.opens.filter(({ when }) => {
+    if (!when) return true;
+    const decision = decisionsById.get(when.decision);
+    const part = decision.parts.find(candidate => candidate.id === when.part);
+    if (partWaits(decision, part)) return false;
+    const picked = ids(valueOf(decision, part));
+    return when.option != null ? picked.some(id => ids(when.option).includes(id)) : pickDiffers(decision, part);
+  });
+  const pipeline = applyEffects();
+  return { states, tally, groups, changedDecisions, opens, waiting, dependentCounts, nextTopics: opens.length + waiting.length, pipeline, estimate: estimatePipeline(pipeline) };
+}
+
+const stateOf = decision => model.states.get(decision.id);
+const answersSent = () => ui.send === 'waiting' || ui.send === 'sent';
+const frozen = () => ui.posting || answersSent();
+const decisionAttrs = decision => `class="dec ${esc(decision.view)}" data-id="${esc(decision.id)}" data-state="${stateOf(decision)}"${unansweredParts(decision).length ? ' data-unanswered' : ''}${decisionWaits(decision) ? ' data-waiting' : ''}${changed(decision) ? ' data-changed' : ''} tabindex="-1"`;
+const optionalChip = decision => decision.optional ? chip('', 'Optional') : '';
+const statusChips = decision => [
+  unansweredParts(decision).length ? chip('needs', 'Needs you') : '',
+  ui.filter !== 'new' && isNew(decision) ? chip('round-tag', 'New this round') : ''
+].join('');
+const changeText = decision => changed(decision) ? '<span class="visually-hidden"> Your change</span>' : '';
+const title = (decision, extra = decisionLinks(decision)) => `<div class="dec-title"><h3>${esc(decision.title)}</h3>${optionalChip(decision)}${decision.parts.some(part => !startsWaiting(decision, part) && pickDiffers(decision, part)) ? chip('yours', 'Your change') : ''}${statusChips(decision)}${extra}</div>`;
+const fact = (decision, labelled) => `<p class="fact">${labelled ? '<b>Fact</b>' : ''}${esc(decision.fact)}</p>`;
+const needLine = decision => {
+  const missing = unansweredParts(decision);
+  if (!missing.length) return '';
+  return `<p class="need-line">No safe default. ${missing.some(part => part.multi) ? 'Pick at least one.' : 'Pick one.'}</p>`;
+};
+const optionButton = (decision, part, option, body, extra = '', pressed = hasPick(decision, part, option)) => `<button type="button" class="opt" data-act="pick" data-decision="${esc(decision.id)}" data-part="${esc(part.id)}" data-option="${esc(option.id)}" aria-pressed="${pressed}"${partWaits(decision, part) ? ' aria-disabled="true"' : ''}${frozen() ? ' disabled' : ''}${extra}>${body}</button>`;
+const mark = `<span class="mark" aria-hidden="true">${check}</span>`;
+
+function changeNotes(decision) {
+  const waitingCount = model.dependentCounts.get(decision.id) ?? 0;
+  return decision.parts.map(part => {
+    const fromLoad = waitingCount > 0 && changedSinceLoad(decision, part) && !startsWaiting(decision, part);
+    const notes = startsWaiting(decision, part) ? [] : part.options.filter(option =>
+      hasPick(decision, part, option) && option.note && !ids(part.rec).includes(option.id)).map(option => option.note);
+    if (fromLoad) notes.unshift(`${count(waitingCount, 'decision')} ${waitingCount === 1 ? 'is' : 'are'} asked again next round.`);
+    if (!notes.length) return '';
+    const text = notes.join(' ');
+    return `<div class="change-note">${dot('yours')}<p title="${esc(text)}">${esc(text)}</p>${frozen() ? '' : `<button type="button" class="text-button" data-act="recommend" data-decision="${esc(decision.id)}" data-part="${esc(part.id)}"${fromLoad ? ' data-restore-load' : ''}>Undo</button>`}</div>`;
+  }).join('');
+}
+
+const waitingText = 'asked again next round';
+const waitingCaption = () => `<span class="starts-caption">${waitingText}</span>`;
+
+function startsWaiting(decision, part) {
+  if (decision.view !== 'signal' || part?.id !== 'starts') return false;
+  const tool = decision.parts.find(candidate => candidate.id === 'tool');
+  return Boolean(tool && pickDiffers(decision, tool));
+}
+
+function segments(decision, part, label) {
+  if (!part) return '';
+  const waiting = partWaits(decision, part);
+  return `<div class="segments" role="group" aria-label="${esc(label)}">${part.options.map(option => {
+    const recommended = !waiting && ids(part.rec).includes(option.id);
+    const picked = !waiting && hasPick(decision, part, option);
+    const descriptionId = `option-description-${++descriptions}`;
+    const description = waiting ? waitingText : [option.desc, option.meta, recommended ? 'Recommended.' : '', part.today === option.id ? 'Today.' : ''].filter(Boolean).join(' ');
+    const icon = `<span class="opt-marker" aria-hidden="true">${picked ? `<span class="option-check">${check}</span>` : recommended ? dot() : ''}</span>`;
+    const attributes = ` aria-describedby="${descriptionId}"${picked && !recommended ? ' data-choice="yours"' : ''}`;
+    return `${optionButton(decision, part, option, `${icon}<span class="opt-label" data-label="${esc(option.label)}"><span>${esc(option.label)}</span></span>`, attributes, picked)}<span id="${descriptionId}" hidden>${esc(description)}</span>`;
+  }).join('')}${decision.view === 'row' && waiting ? waitingCaption() : ''}</div>`;
+}
+
+function cards(decision) {
+  const [part] = decision.parts;
+  const repeated = repeatedOptionUrls(decision);
+  return `<article ${decisionAttrs(decision)}>
+    <div class="dec-heading">${title(decision, decisionLinks(decision, repeated))}<div class="decision-waiting-anchor">${fact(decision, true)}${decisionWaits(decision) ? waitingCaption() : ''}</div></div>
+    <div class="card-grid${part.options.length > 4 ? ' three' : ''}">${part.options.map(option => {
+      const label = option.link?.label;
+      const more = repeated.has(option.link?.url) ? '' : link(option.link, option.meta && label?.length > 12 ? 'Open' : label);
+      const footer = option.meta && more ? `<p class="card-meta card-rate"><span title="${esc(option.meta)}">${esc(option.meta)}</span>${more}</p>` : more;
+      const body = `<span class="card-head"><b>${esc(option.label)}</b><span class="card-marks">${ids(part.rec).includes(option.id) ? chip('blue', part.today === option.id ? 'Rec' : 'Recommended') : ''}${part.today === option.id ? chip('', 'Today') : ''}${mark}</span></span>
+        <span class="card-desc">${esc(option.desc)}</span>${option.meta && !more ? `<span class="card-meta">${esc(option.meta)}</span>` : ''}`;
+      return `<div class="card${footer ? ' has-link' : ''}">${optionButton(decision, part, option, body)}${footer}</div>`;
+    }).join('')}</div>${needLine(decision)}${changeNotes(decision)}</article>`;
+}
+
+function row(decision) {
+  const [part] = decision.parts;
+  const optional = optionalChip(decision);
+  const links = decisionLinks(decision);
+  const status = statusChips(decision);
+  return `<article ${decisionAttrs(decision)}><div class="row-main"><div class="row-copy"><div class="dec-title"><h3>${esc(decision.title)}${changeText(decision)}</h3>${optional ? `<span class="row-optional">${optional}</span>` : ''}${links ? `<span class="row-links">${links}</span>` : ''}${status ? `<span class="row-status">${status}</span>` : ''}</div><div class="row-fact">${fact(decision, false)}</div></div>${segments(decision, part, decision.title)}</div>
+    ${needLine(decision)}${changeNotes(decision)}</article>`;
+}
+
+function checks(decision) {
+  const [part] = decision.parts;
+  return `<article ${decisionAttrs(decision)}><div class="dec-heading">${title(decision)}<div class="decision-waiting-anchor">${fact(decision, true)}${decisionWaits(decision) ? waitingCaption() : ''}</div></div>
+    <div class="check-list">${part.options.map(option => {
+      const recommended = ids(part.rec).includes(option.id) ? `<span class="check-recommendation">${dot()}recommended</span>` : '';
+      return optionButton(decision, part, option, `${mark}<span class="check-label"><b>${esc(option.label)}</b>${recommended}</span><span class="check-desc">${esc(option.desc)}</span>`);
+    }).join('')}</div>
+    ${needLine(decision)}${changeNotes(decision)}</article>`;
+}
+
+function signalRow(decision, columns) {
+  const open = ui.signals.has(decision.id);
+  const verdict = decision.verdict ? `<span class="verdict${decision.verdict === 'missing' ? ' missing' : ''}">${dot()}${esc(decision.verdict)}</span>` : '';
+  const cells = columns.map(([id, label]) => [decision.parts.find(part => part.id === id), label]);
+  const parts = cells.filter(([part]) => part);
+  const repeated = repeatedOptionUrls(decision);
+  const shared = decisionLinks(decision, repeated);
+  const groups = open ? parts.map(([part, label]) => {
+    const heading = `<h4 class="label">${label}</h4>`;
+    if (!decisionWaits(decision) && startsWaiting(decision, part)) {
+      const tool = decision.parts.find(candidate => candidate.id === 'tool');
+      const toolLabel = selectedOptions(decision, tool).map(option => option.label).join(' · ');
+      return `<section class="signal-group">${heading}<p class="option-waiting">${toolLabel ? `Asked again next round for ${esc(toolLabel)}.` : 'Asked again next round.'}</p></section>`;
+    }
+    const options = part.options.map(option => {
+      const more = repeated.has(option.link?.url) ? '' : link(option.link);
+      return `<li><b>${esc(option.label)}</b> — ${esc(option.desc)}${more ? ` — ${more}` : ''}</li>`;
+    }).join('');
+    return `<section class="signal-group">${heading}<ul class="signal-options">${options}</ul></section>`;
+  }).join('') : '';
+  const panel = open ? `<div class="signal-panel">${decision.catches ? `<p class="signal-catches"><b>Catches:</b> ${esc(decision.catches)}</p>` : ''}<div class="signal-groups" style="--detail-columns:${parts.length}">${groups}</div></div>` : '';
+  const extra = needLine(decision) + changeNotes(decision) + panel;
+  const waitingPart = decision.parts.find(part => partWaits(decision, part));
+  const pickers = cells.map(([part, label]) => {
+    const caption = part && part === waitingPart;
+    return `<td role="cell"${caption ? ' class="starts-waiting"' : ''}>${segments(decision, part, `${decision.title}: ${label}`)}${caption ? waitingCaption() : ''}</td>`;
+  }).join('');
+  return `<tbody role="rowgroup" ${decisionAttrs(decision)}><tr role="row"><td role="cell"><button type="button" class="signal-toggle" data-act="signal" data-key="${esc(decision.id)}" aria-expanded="${open}">${caret}<span><span class="signal-heading"><span class="signal-title">${esc(decision.title)}</span></span>${changeText(decision)}<span class="fact"><span class="signal-badges">${optionalChip(decision)}${statusChips(decision)}</span>${verdict}${esc(decision.fact)}</span></span></button>${shared ? `<div class="signal-links">${shared}</div>` : ''}</td>
+    ${pickers}</tr>
+    ${extra ? `<tr class="signal-extra" role="row"><td role="cell" colspan="${columns.length + 1}">${extra}</td></tr>` : ''}</tbody>`;
+}
+
+function decisionFlow(decisions) {
+  const blocks = [];
+  for (const decision of decisions) {
+    const prior = blocks.at(-1);
+    if (prior?.view === decision.view && (decision.view === 'signal' || decision.view === 'row')) prior.decisions.push(decision);
+    else blocks.push({ view: decision.view, decisions: [decision] });
+  }
+  return blocks.map(({ view, decisions }) => {
+    if (view === 'signal') {
+      const columns = signalParts.filter(([id]) => decisions.some(decision => decision.parts.some(part => part.id === id)));
+      return `<table class="signal-table" role="table" style="--part-columns:${columns.length}"><thead role="rowgroup"><tr role="row"><th class="label" role="columnheader" scope="col">Signal · Today</th>${columns.map(([, label]) => `<th class="label" role="columnheader" scope="col">${label}</th>`).join('')}</tr></thead>${decisions.map(decision => signalRow(decision, columns)).join('')}</table>`;
+    }
+    if (view === 'row') return `<div class="rows">${decisions.map(row).join('')}</div>`;
+    return view === 'cards' ? cards(decisions[0]) : checks(decisions[0]);
+  }).join('');
+}
+
+const filters = [
+  ['all', 'All', () => true],
+  ['needs', 'Needs you', decision => stateOf(decision) === 'needs', 'needs'],
+  ['yours', 'Your changes', changed, 'yours'],
+  ['weak', 'Weak or missing signals', decision => decision.view === 'signal' && ['weak', 'missing'].includes(decision.verdict)],
+  ['new', 'New this round', isNew, 'new']
+];
+const sectionHead = (index, label, amount) => `<header class="section-head"><span class="mono" aria-hidden="true">${esc(index)}</span><h2>${esc(label)}</h2><span class="rule"></span><span class="mono">${esc(amount)}</span></header>`;
+
+const foldable = decision => decision.fold && !isNew(decision) && !unansweredParts(decision).length
+  && !decision.parts.some(part => !startsWaiting(decision, part) && pickDiffers(decision, part));
+
+function openFold(section) {
+  const previous = ui.folds.get(section);
+  if (previous?.open) return;
+  const members = new Set(model.groups.get(section).filter(decision => foldable(decision) || previous?.members.has(decision.id)).map(decision => decision.id));
+  if (members.size) ui.folds.set(section, { open: true, members });
+}
+
+function setFilter(filter) {
+  if (ui.filter === filter) return false;
+  ui.filter = filter;
+  pinnedAnchor = null;
+  ui.folds.clear();
+  return true;
+}
+
+function renderDecisions() {
+  descriptions = 0;
+  const all = ui.filter === 'all';
+  const visible = filters.find(([key]) => key === ui.filter)[2];
+  const filterBar = filters.filter(([key]) => key !== 'new' || board.meta.round > 1).map(([key, label, matches, color]) =>
+    `<button type="button" data-act="filter" data-key="${key}" aria-pressed="${ui.filter === key}">${color ? dot(color) : ''}${label} <span class="mono">${board.decisions.filter(matches).length}</span></button>`).join('');
+  const anchors = [];
+  const sections = board.sections.map((section, index) => {
+    const group = model.groups.get(section.id);
+    const matching = group.filter(visible);
+    const tone = matching.some(decision => stateOf(decision) === 'needs') ? 'needs' : matching.some(changed) ? 'yours' : '';
+    anchors.push(`<button type="button" data-act="section" data-key="${esc(section.id)}"${matching.length ? '' : ' disabled'}>${dot(tone)}<span>${esc(section.title)} ${matching.length}</span></button>`);
+    if (!matching.length) return '';
+    const fold = all ? ui.folds.get(section.id) : null;
+    const expanded = fold?.open ?? false;
+    const folded = all ? matching.filter(decision => expanded ? fold.members.has(decision.id) : foldable(decision)) : [];
+    const kept = fold ? matching.filter(decision => !folded.includes(decision) && fold.members.has(decision.id)) : [];
+    const shown = matching.filter(decision => !folded.includes(decision) && !kept.includes(decision));
+    const foldCount = expanded ? folded.filter(foldable).length : folded.length;
+    const summary = folded.length ? `<button type="button" class="fold-toggle" data-act="fold" data-key="${esc(section.id)}" aria-expanded="${expanded}">${caret}<span>${expanded ? 'Hide' : 'Show'} ${count(foldCount, 'recommended row')}</span></button>` : '';
+    return `<section class="section" data-section="${esc(section.id)}" tabindex="-1">${sectionHead(String(index + 1).padStart(2, '0'), section.title, count(matching.length, 'decision'))}
+      ${section.intro ? `<p class="intro" title="${esc(section.intro)}">${esc(section.intro)}</p>` : ''}
+      ${shown.length ? `<div class="flows">${decisionFlow(shown)}</div>` : ''}${summary}${expanded ? `<div class="flows">${decisionFlow(folded)}</div>` : kept.length ? `<div class="flows">${decisionFlow(kept)}</div>` : ''}</section>`;
+  }).join('');
+  const opens = all && model.nextTopics ? `<section class="section opens">${sectionHead('—', 'Next round', count(model.nextTopics, 'topic'))}<ul class="open-list">${model.opens.map(entry => `<li>${lock}<b>${esc(entry.title)}</b><span class="mono">${esc(entry.hangs)}</span></li>`).join('')}${model.waiting.map(id => `<li>${lock}<b>${esc(decisionsById.get(id).title)}</b><span class="mono">${waitingText}</span></li>`).join('')}</ul></section>` : '';
+  const settled = all ? `<section id="settled" tabindex="-1"><button type="button" class="disclosure" data-act="settled" aria-expanded="${ui.settled}"><span>${caret}<b>${board.settled.length} settled without a question</b></span></button>
+    ${ui.settled ? `<dl class="settled-list">${board.settled.map(entry => `<div><dt>${esc(entry.title)}</dt><dd>${esc(entry.fact)}</dd></div>`).join('')}</dl>` : ''}</section>` : '';
+  $('#filters').innerHTML = filterBar;
+  $('.anchors').innerHTML = anchors.join('') + (all ? `<button type="button" data-act="settled-anchor">${dot()}Settled ${board.settled.length}</button>` : '');
+  const empty = ui.filter === 'needs' ? (answersSent() ? 'Answers sent.' : 'All answered. Ready to send.') : 'Nothing here.';
+  const earlier = ui.filter === 'new' ? board.decisions.filter(decision => (decision.round ?? 1) < board.meta.round) : [];
+  const earlierRounds = new Set(earlier.map(decision => decision.round ?? 1));
+  const from = earlierRounds.size === 1 ? `round ${earlierRounds.values().next().value}` : 'earlier rounds';
+  const kept = earlier.length ? `<p class="kept-answers">${count(earlier.length, 'answer')} from ${esc(from)} ${earlier.length === 1 ? 'is' : 'are'} kept. <button type="button" class="text-button" data-act="filter" data-key="all">Show them</button></p>` : '';
+  $('#decisions').innerHTML = `${kept}${sections || `<p class="empty" role="status">${empty}</p>`}${opens}${settled}`;
+}
+
+function shareSignalWidth(columns, available) {
+  let total = columns.reduce((sum, column) => sum + column.natural, 0);
+  if (total <= available) {
+    const widths = columns.map(column => column.natural);
+    widths[widths.length - 1] += available - total;
+    return widths;
+  }
+  const widths = Array(columns.length).fill(null);
+  const order = columns.map((column, index) => ({ ...column, index }))
+    .sort((a, b) => b.minimum / b.natural - a.minimum / a.natural);
+  for (const { minimum, natural, index } of order) {
+    if (natural * available / total >= minimum) break;
+    widths[index] = minimum;
+    available -= minimum;
+    total -= natural;
+  }
+  return widths.map((width, index) => width ?? columns[index].natural * available / total);
+}
+
+function signalTwoLineWidth(widths, gap, natural) {
+  let left = 0, best = natural;
+  for (let index = 0; index < widths.length - 1; index++) {
+    left += widths[index] + (index ? gap : 0);
+    best = Math.min(best, Math.max(left, natural - left - gap));
+  }
+  return best;
+}
+
+function rebalanceSignalColumns(rows, minimums, tracks, apply) {
+  const targets = tracks.map((_, index) => Math.max(0, ...rows.map(row => row[index]?.target ?? 0)));
+  const penalty = widths => rows.reduce((sum, row) => sum + row.reduce((extra, group, index) =>
+    extra + (group && widths[index] + .01 < group.target ? group.weight : 0), 0), 0);
+  for (let pass = 0; pass < 3; pass++) {
+    let best = null, bestPenalty = penalty(tracks);
+    for (const row of rows) {
+      row.forEach((group, index) => {
+        if (!group || group.target <= tracks[index] + .01) return;
+        const room = group.target - tracks[index];
+        const canDonate = part => part !== index && (part !== 0 || group.weight > 1);
+        let donors = tracks.map((width, part) => canDonate(part) ? Math.max(0, width - (row[part]?.target ?? minimums[part])) : 0);
+        const enough = amounts => amounts.reduce((sum, width) => sum + width, 0) + .01 >= room;
+        if (!enough(donors) && group.weight > 1) {
+          donors = tracks.map((width, part) => canDonate(part) && (row[part]?.weight ?? 0) < group.weight
+            ? Math.max(0, width - minimums[part]) : donors[part]);
+        }
+        if (!enough(donors)) return;
+        const lines = new Set([...group.element.querySelectorAll('.opt')].map(option => option.offsetTop)).size;
+        if (lines <= group.lines) return;
+        const order = donors.map((width, part) => ({ width, part })).filter(donor => donor.width > .01);
+        order.sort((a, b) => (tracks[b.part] - targets[b.part]) - (tracks[a.part] - targets[a.part]) || b.width - a.width);
+        const next = tracks.slice();
+        let remaining = room;
+        for (const donor of order) {
+          const transfer = Math.min(remaining, donor.width);
+          next[donor.part] -= transfer;
+          next[index] += transfer;
+          remaining -= transfer;
+          if (remaining <= .01) break;
+        }
+        if (remaining > .01) return;
+        const score = penalty(next);
+        if (score >= bestPenalty) return;
+        best = next;
+        bestPenalty = score;
+      });
+    }
+    if (!best) break;
+    tracks = best;
+    apply(tracks);
+  }
+  return tracks;
+}
+
+function signalWrap(group, width) {
+  let lines = 1, last = 0, used = 0;
+  const available = width - group.inset + 1 / 128;
+  for (const chipWidth of group.widths) {
+    if (last && used + group.gap + chipWidth > available) {
+      lines++;
+      last = 0;
+      used = 0;
+    }
+    used += chipWidth + (last ? group.gap : 0);
+    last++;
+  }
+  return { lines, last };
+}
+
+function signalWidthForLines(group, lines, lower, upper) {
+  while (upper - lower > 1 / 16) {
+    const width = (lower + upper) / 2;
+    if (signalWrap(group, width).lines <= lines) upper = width;
+    else lower = width;
+  }
+  return upper;
+}
+
+function balanceStrandedChips(rows, minimums, tracks, apply) {
+  for (let pass = 0; pass < 3; pass++) {
+    const spare = tracks.map((width, column) => {
+      if (!column) return 0;
+      let bound = minimums[column];
+      for (const row of rows) {
+        const group = row[column];
+        if (!group) continue;
+        const { lines } = signalWrap(group, width);
+        bound = Math.max(bound, signalWidthForLines(group, lines, bound, width));
+      }
+      return Math.min(60, width - bound);
+    });
+    let best = null;
+    for (const row of rows) row.forEach((group, column) => {
+      if (!group) return;
+      const { lines, last } = signalWrap(group, tracks[column]);
+      if (lines < 2 || last !== 1 || (best && best.lines > lines)) return;
+      for (let donor = 1; donor < tracks.length; donor++) {
+        if (donor === column || spare[donor] <= 0) continue;
+        const width = tracks[column], limit = width + spare[donor];
+        if (signalWrap(group, limit).lines >= lines) continue;
+        const transfer = signalWidthForLines(group, lines - 1, width, limit) - width;
+        if (!best || lines > best.lines || transfer < best.transfer) best = { column, donor, lines, transfer };
+      }
+    });
+    if (!best) return;
+    tracks[best.donor] -= best.transfer;
+    tracks[best.column] += best.transfer;
+    apply(tracks);
+  }
+}
+
+function sizeSignalColumns() {
+  if (ui.tab !== 'decisions') return;
+  for (const table of document.querySelectorAll('.signal-table')) {
+    const count = table.tHead.rows[0].cells.length - 1;
+    const columns = Array.from({ length: count }, () => ({ minimum: 0, natural: 0 }));
+    const rows = [...table.tBodies].map(body => {
+      const cells = body.rows[0].cells;
+      return [null, ...columns.map((column, index) => {
+        const cell = cells[index + 1];
+        const group = cell.querySelector('.segments');
+        if (!group) return null;
+        const options = group.querySelectorAll('.opt');
+        const gap = parseFloat(getComputedStyle(group).columnGap);
+        const inset = parseFloat(getComputedStyle(cell).paddingInlineEnd);
+        const widths = Array.from(options, option => parseFloat(getComputedStyle(option).width));
+        const joined = widths.reduce((sum, width) => sum + width, (widths.length - 1) * gap);
+        const natural = joined + inset;
+        const widest = Math.max(...widths);
+        const lines = Math.ceil(widths.length / 2);
+        const target = (lines === 1 ? joined : signalTwoLineWidth(widths, gap, joined)) + inset + 1 / 64;
+        column.minimum = Math.max(column.minimum, widest + inset);
+        column.natural = Math.max(column.natural, natural);
+        return { element: group, target, lines, weight: widths.length >= 4 ? 3 : 1, widths, gap, inset };
+      })];
+    });
+    const width = table.getBoundingClientRect().width;
+    const usable = width - parseFloat(getComputedStyle(table).columnGap) * count;
+    const minimum = columns.reduce((sum, column) => sum + column.minimum, 0);
+    const name = Math.min(220, width * .28, Math.max(0, usable - minimum));
+    const tracks = [name, ...shareSignalWidth(columns, usable - name)];
+    const apply = widths => { table.style.gridTemplateColumns = widths.map(track => `${track}px`).join(' '); };
+    apply(tracks);
+    const minimums = [Math.min(name, 150), ...columns.map(column => column.minimum)];
+    balanceStrandedChips(rows, minimums, rebalanceSignalColumns(rows, minimums, tracks, apply), apply);
+    table.style.setProperty('--signal-head-height', `${table.tHead.offsetHeight}px`);
+    placeSignalBadges(table);
+  }
+}
+
+function placeSignalBadges(table) {
+  const badges = [...table.querySelectorAll('.signal-badges:not(:empty)')];
+  for (const badge of badges) badge.closest('.signal-toggle').querySelector('.fact').prepend(badge);
+  const range = document.createRange();
+  const fitting = badges.filter(badge => {
+    const heading = badge.closest('.signal-toggle').querySelector('.signal-heading');
+    range.selectNodeContents(heading.firstElementChild);
+    return range.getClientRects().length === 1
+      && range.getBoundingClientRect().width + badge.getBoundingClientRect().width + 6 <= heading.clientWidth;
+  });
+  for (const badge of fitting) badge.closest('.signal-toggle').querySelector('.signal-heading').append(badge);
+}
+
+function sizeRowHeadings() {
+  if (ui.tab !== 'decisions') return;
+  const focused = document.activeElement;
+  const rows = [];
+  for (const copy of document.querySelectorAll('.row-copy:has(.row-optional, .row-links)')) {
+    const heading = copy.querySelector('.dec-title');
+    const optional = copy.querySelector('.row-optional');
+    const links = copy.querySelector('.row-links');
+    const status = heading.querySelector('.row-status');
+    const extras = [optional, links].filter(Boolean);
+    for (const extra of extras) if (extra.parentElement !== heading) heading.insertBefore(extra, status);
+    rows.push({ copy, heading, optional, links, extras });
+  }
+  const overflowing = rows.filter(({ heading, extras }) => {
+    const title = heading.firstElementChild.getBoundingClientRect();
+    return extras.some(extra => extra.getBoundingClientRect().top >= title.bottom);
+  });
+  for (const { copy, optional, links } of overflowing) {
+    const fact = copy.querySelector('.row-fact');
+    if (optional) fact.prepend(optional);
+    if (links) fact.append(links);
+  }
+  if (focused?.isConnected && focused !== document.activeElement) focused.focus({ preventScroll: true });
+}
+
+function sizeCardRates() {
+  if (ui.tab !== 'decisions') return;
+  const grids = [...document.querySelectorAll('.card-grid:has(.card-rate)')];
+  for (const grid of grids) grid.style.removeProperty('--rate-font');
+  const scales = grids.map(grid => {
+    let scale = 1;
+    for (const footer of grid.querySelectorAll('.card-rate')) {
+      const text = footer.firstElementChild;
+      if (text.scrollWidth <= text.clientWidth) continue;
+      const gap = parseFloat(getComputedStyle(footer).columnGap);
+      const icon = footer.querySelector('svg').getBoundingClientRect().width;
+      const room = footer.clientWidth - gap - icon - 2;
+      const needed = text.scrollWidth + footer.lastElementChild.offsetWidth - icon - 2;
+      scale = Math.min(scale, room / needed);
+    }
+    return scale;
+  });
+  grids.forEach((grid, index) => {
+    if (scales[index] < 1) grid.style.setProperty('--rate-font', `${Math.floor(scales[index] * 110) / 10}px`);
+  });
+}
+
+const number = value => String(Number(value.toFixed(2)));
+const dollars = value => value == null ? 'not priced' : `US$${value < 20 ? value.toFixed(2) : Math.round(value)}`;
+const listing = values => values.length < 2 ? values.join('') : `${values.slice(0, -1).join(', ')}${values.length > 2 ? ',' : ''} and ${values.at(-1)}`;
+const notMeasured = (estimate, key) => estimate.partial && (key === 'cost' ? estimate.minutes === 0 : estimate[key] === 0);
+
+function renderMetrics() {
+  const { seconds, minutes, cost, partial, slowest, unmeasured, addedUntimed } = model.estimate;
+  const { today, runsPerMonth, unit } = board.meta;
+  const { timingUnmeasured } = model.pipeline;
+  const bound = partial ? '≥' : '';
+  const hasTiming = !notMeasured(model.estimate, 'seconds');
+  const current = hasTiming ? `${timingUnmeasured ? '≥' : bound}${number(seconds)}s` : 'not measured';
+  const old = `${number(today.seconds)}s`;
+  const minutesText = notMeasured(model.estimate, 'minutes') ? 'not measured' : `${bound}${number(minutes)} min`;
+  const costText = notMeasured(model.estimate, 'cost') ? 'not measured' : cost == null ? dollars(cost) : bound + dollars(cost);
+  const setter = slowest ? `Set by ${slowest}.` : '';
+  const caveatPrefix = [current, minutesText, costText].some(value => value.startsWith('≥')) ? '≥: ' : '';
+  const caveatEnding = unmeasured.length === 1 ? 'is not timed' : 'are not timed';
+  const caveat = unmeasured.length ? `${caveatPrefix}${listing(unmeasured)} ${caveatEnding}.` : '';
+  const addedCaveat = addedUntimed ? `Your picks add ${count(addedUntimed, 'untimed job')} · ${unmeasured.length} not timed` : '';
+  const shortCaveat = addedUntimed ? `+${count(addedUntimed, 'untimed job')} · ${unmeasured.length} not timed`
+    : unmeasured.length ? `${caveatPrefix}${count(unmeasured.length, 'job')} ${caveatEnding}` : '';
+  const metricNote = (classes, text, description) =>
+    `<p class="metric-caveat ${classes}${addedUntimed ? ' added-untimed' : ''}"${description ? ` role="note" title="${esc(description)}" aria-label="${esc(description)}"` : ''}${shortCaveat ? ` data-full="${esc(text)}" data-short="${esc(shortCaveat)}"` : ''}>${esc(text)}</p>`;
+  const metric = (label, id, prior, value, text, tone = '') => `<div class="metric"><span class="label">${label}</span><div class="values"><span class="comparison">${esc(prior)}</span><span class="comparison" aria-hidden="true">→</span><span class="count-wrap"><b id="${id}" class="${tone}">${esc(value)}</b></span></div><p title="${esc(text)}">${esc(text)}</p></div>`;
+  const bar = (name, value, width) => `<div class="bar ${name}"><span>${name}</span><span class="bar-track" aria-hidden="true"><i style="width:${width}%"></i></span><span class="mono">${esc(value)}</span></div>`;
+  const faster = hasTiming && !addedUntimed && !timingUnmeasured && seconds < today.seconds;
+  const addedBadge = `+${count(addedUntimed, 'untimed job')}`;
+  const badge = addedUntimed ? chip('timing-caveat', addedBadge)
+    : timingUnmeasured ? chip('timing-caveat', "at today's runner speed")
+    : faster ? chip('new', `${partial ? 'up to ' : ''}${number(today.seconds - seconds)} s faster`)
+    : seconds > today.seconds ? chip('needs', `+${number(seconds - today.seconds)} s`) : chip('blank', '');
+  const timingNote = [setter, addedCaveat, caveat].filter(Boolean).join(' ');
+  const compactBadge = addedUntimed ? chip('compact-timing untimed-tag', addedBadge) : timingUnmeasured ? chip('compact-timing', "today's speed") : '';
+  const critical = `<div class="metric hero${faster ? '' : ' neutral'}"><div class="hero-head"><span class="label">Critical path</span>${badge}${compactBadge}</div>
+    <div class="values"><s class="comparison">${esc(old)}</s><span class="comparison comparison-arrow" aria-hidden="true">→</span><span class="count-wrap"><b id="m-seconds"${hasTiming ? '' : ' class="unmeasured"'}>${esc(current)}</b></span></div><div class="bars${hasTiming ? '' : ' unmeasured'}">${bar('today', old, 100)}${bar('picks', current, Math.max(0, Math.min(100, seconds / today.seconds * 100)))}</div>${metricNote('', addedCaveat || caveat || setter, timingNote)}</div>`;
+  return `<section class="rail-section metrics"><h2 class="label">What these picks give</h2>${critical}
+    ${metric('Runner minutes per PR run', 'm-minutes', number(today.minutes), minutesText, `In ${unit}s, weighted by price.`, minutesText !== 'not measured' && minutes < today.minutes ? 'lower' : '')}
+    ${metric('<span class="metric-cost-full">List-price compute / mo</span><span class="metric-cost-short">List price / mo</span>', 'm-cost', dollars(today.cost), costText, `Our estimate at ${runsPerMonth} runs a month. Before fees and credits.`, costText !== 'not measured' && cost != null && today.cost != null && cost < today.cost ? 'lower' : '')}
+    ${metricNote('compact-note', addedCaveat || caveat, [addedCaveat, caveat].filter(Boolean).join(' '))}</section>`;
+}
+
+function renderSummary() {
+  if (ui.tab === 'pipeline') return '<section class="rail-section read-it"><h2 class="label">How to read it</h2><p>Click a job to see the picks that shape it.</p></section>';
+  const rows = model.changedDecisions.map(id => {
+    const decision = decisionsById.get(id);
+    const name = decisionName(decision);
+    const changedParts = decision.parts.filter(part => partChanged(decision, part));
+    const parts = changedParts.flatMap(part => {
+      const options = selectedOptions(decision, part);
+      return options.length ? options.map(option => option.label) : ['No pick'];
+    });
+    const value = parts.map((part, index) => `<span class="summary-part">${esc(part)}${index < parts.length - 1 ? ' ·' : ''}</span>`).join(' ');
+    return `<li class="summary-row" data-summary="${esc(id)}"><button type="button" class="summary-jump" data-act="jump" data-key="${esc(id)}"><span class="summary-name" title="${esc(name)}">${esc(name)}</span><span class="summary-value" title="${esc(parts.join(' · '))}"><span class="summary-labels">${value}</span><span class="summary-count" hidden>${count(changedParts.length, 'pick')} changed</span></span></button>${frozen() ? '' : `<button type="button" class="undo-icon" data-act="undo" data-key="${esc(id)}" aria-label="${esc(`Undo ${name}`)}" title="Undo">${undoIcon}</button>`}</li>`;
+  }).join('');
+  return rows ? `<section class="rail-section rail-summary"><h2 class="label">Your changes</h2><div class="summary-window"><ul class="summary-list">${rows}</ul></div><button type="button" class="text-button summary-all" data-act="view-changes" hidden>View all ${model.changedDecisions.length}</button></section>` : '';
+}
+
+function renderRail(total) {
+  const { tally } = model;
+  const rail = $('#rail-body');
+  const scrollTop = rail.scrollTop;
+  const summaryScroll = rail.querySelector('.summary-list')?.scrollTop ?? 0;
+  rail.innerHTML = `<section class="rail-section tally"><h2 class="label">Your CI</h2><div class="total"><strong>${total}</strong><span class="total-label">decisions</span></div>
+    <div class="tallies"><div><span class="count-wrap"><b id="tally-rec">${tally.rec}</b></span><span class="tally-long">recommended</span><span class="tally-short" aria-hidden="true">rec</span></div><div class="yours"><span class="count-wrap"><b id="tally-yours">${tally.yours}</b></span><span class="tally-long">your changes</span><span class="tally-short" aria-hidden="true">changed</span></div><div class="needs"><span class="count-wrap"><b id="tally-needs">${tally.needs}</b></span><span class="tally-long">needs you</span><span class="tally-short" aria-hidden="true">needs you</span></div></div></section>${renderMetrics()}${renderSummary()}`;
+  fitMetricCaveats();
+  const round = board.meta.round;
+  const final = model.nextTopics === 0;
+  const state = ui.send || (tally.needs ? 'blocked' : final ? 'final' : 'ready');
+  let label = final ? 'Write the report' : 'Send and next round';
+  let tone = !final && round > 1 ? 'new' : '';
+  const changedCount = model.changedDecisions.length;
+  const topics = `${count(model.nextTopics, 'topic')} ${model.nextTopics === 1 ? 'opens' : 'open'} next round`;
+  let caption = final ? (changedCount ? 'Nothing is open.' : 'All on the recommended answer')
+    : round === 1 ? `${count(total, 'decision')} · ${topics}` : `${changedCount ? `${changedCount} changed · ` : ''}${topics}`;
+  if (state === 'blocked') {
+    label = 'Send decisions';
+    caption = `${count(tally.needs, 'decision')} ${tally.needs === 1 ? 'needs' : 'need'} you first`;
+    tone = 'needs';
+  } else if (state === 'waiting') {
+    label = 'Working out what opens';
+    caption = 'Answers sent. Keep this tab open.';
+    tone = '';
+  } else if (state === 'failed') {
+    caption = 'The agent is not listening. Ask it to start the board again.';
+    tone = 'needs';
+    if (tally.needs) label = 'Send decisions';
+  }
+  const disabled = tally.needs || frozen();
+  const statusMark = ui.posting || state === 'waiting' ? '<span class="wait-mark" aria-hidden="true"></span>' : '';
+  $('#send-block').innerHTML = `<button type="button" id="send" data-act="send" data-state="${state}"${state !== 'blocked' && (final || state === 'waiting') ? ' class="black"' : ''}${disabled ? ' disabled' : ''}${ui.posting ? ' aria-busy="true"' : ''}><span class="send-label">${statusMark}${esc(label)}</span></button>
+    <div class="send-caption"><span class="${tone}" role="status">${tone ? dot(tone) : ''}${esc(caption)}</span>${frozen() ? '' : `<button type="button" class="text-button" id="reset" data-act="reset">${beforeReset ? 'Undo reset' : 'Reset all'}</button>`}</div>`;
+  rail.scrollTop = scrollTop;
+  const summary = rail.querySelector('.summary-list');
+  if (summary) {
+    fitSummaryList(summary);
+    summary.scrollTop = summaryScroll;
+    updateSummaryFade(summary);
+  }
+}
+
+function updateSummaryFade(list) {
+  list.parentElement.classList.toggle('more', list.scrollTop + list.clientHeight < list.scrollHeight - 1);
+}
+
+function fitSummaryValues() {
+  const values = [...document.querySelectorAll('.summary-row:not([inert]) .summary-value')];
+  for (const value of values) {
+    value.firstElementChild.hidden = false;
+    value.lastElementChild.hidden = true;
+  }
+  const overflowing = values.filter(value => value.scrollHeight > value.clientHeight || value.scrollWidth > value.clientWidth);
+  for (const value of overflowing) {
+    value.firstElementChild.hidden = true;
+    value.lastElementChild.hidden = false;
+  }
+}
+
+function fitSummaryList(list = $('.summary-list')) {
+  if (!list) return;
+  const frame = list.parentElement;
+  const all = frame.nextElementSibling;
+  const rowHeight = parseFloat(getComputedStyle(list).getPropertyValue('--summary-row-height'));
+  const rows = list.querySelectorAll('.summary-row:not([inert])').length;
+  const summary = frame.parentElement;
+  const styles = getComputedStyle(summary);
+  const gap = parseFloat(styles.rowGap);
+  const available = summary.clientHeight - parseFloat(styles.paddingBlockStart) - parseFloat(styles.paddingBlockEnd)
+    - summary.firstElementChild.offsetHeight - gap;
+  const overflow = rows > Math.floor(available / rowHeight);
+  const restoreFocus = !overflow && document.activeElement === all;
+  all.hidden = !overflow;
+  if (restoreFocus) (list.querySelector('.undo-icon') ?? $('#tab-decisions')).focus({ preventScroll: true });
+  const listSpace = available - (overflow ? all.offsetHeight + gap : 0);
+  const size = Math.min(rows, Math.max(1, Math.floor(listSpace / rowHeight))) * rowHeight;
+  const atEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
+  frame.style.setProperty('--summary-height', `${size}px`);
+  fitSummaryValues();
+  if (atEnd && list.scrollTop > 0) list.scrollTop = list.scrollHeight;
+  updateSummaryFade(list);
+}
+
+function fitMetricCaveats() {
+  for (const note of document.querySelectorAll('.metric-caveat[data-short]')) {
+    if (!note.clientWidth) continue;
+    note.textContent = note.dataset.full;
+    if (note.scrollWidth > note.clientWidth) note.textContent = note.dataset.short;
+  }
+}
+
+function fitRail() {
+  const rail = $('#rail');
+  const body = $('#rail-body');
+  const metrics = body.querySelector('.metrics');
+  const tally = body.querySelector('.tally');
+  const summaryAllowance = 3 * 36 + 16 + 16 + 2 * 10 + 2 * 12;
+  for (const layout of ['full', 'medium', 'small', 'tight']) {
+    rail.dataset.metrics = layout;
+    if (tally.offsetHeight + metrics.offsetHeight + summaryAllowance <= body.clientHeight) break;
+  }
+  fitMetricCaveats();
+  fitSummaryList();
+}
+
+function feedback(target, frames, duration) {
+  return target.animate(frames, { duration, easing: ease });
+}
+
+function countTo(target, before, after, format) {
+  if (before == null || after == null || before === after) return;
+  const value = target.cloneNode(false);
+  value.removeAttribute('id');
+  value.setAttribute('aria-hidden', 'true');
+  value.classList.add('count-overlay');
+  value.textContent = format(before);
+  target.after(value);
+  target.classList.add('counting');
+  const motion = feedback(value, [{ opacity: 1 }, { opacity: 1 }], 350);
+  const tick = () => {
+    if (!target.isConnected) return;
+    if (motion.playState === 'finished' || reducedMotion.matches) {
+      value.remove();
+      target.classList.remove('counting');
+      return;
+    }
+    const progress = motion.effect.getComputedTiming().progress ?? 0;
+    value.textContent = format(before + (after - before) * progress);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function flashValue(target, before, after, better) {
+  if (before == null || after == null || before === after) return;
+  const card = target.closest('.metric') ?? target.parentElement.parentElement;
+  feedback(card, [{ boxShadow: `inset 0 0 0 100px ${better ? '#1E9E5A12' : '#C7770012'}` }, { boxShadow: 'inset 0 0 0 100px transparent' }], 350);
+}
+
+function renderFeedback(previous, oldSend, previousRows, picked, filtered) {
+  for (const key of ['rec', 'yours', 'needs']) {
+    const before = previous.tally[key], after = model.tally[key];
+    const target = $(`#tally-${key}`);
+    countTo(target, before, after, value => String(Math.round(value)));
+    flashValue(target, before, after, key === 'needs' ? after < before : after > before);
+  }
+  const beforeUntimed = previous.estimate.unmeasured.length;
+  const afterUntimed = model.estimate.unmeasured.length;
+  flashValue($('#m-seconds'), beforeUntimed, afterUntimed, afterUntimed < beforeUntimed);
+  for (const key of metricKeys) {
+    if (key === 'seconds' && (model.pipeline.timingUnmeasured || beforeUntimed !== afterUntimed)) continue;
+    if (notMeasured(previous.estimate, key) || notMeasured(model.estimate, key)) continue;
+    const before = previous.estimate[key], after = model.estimate[key];
+    flashValue($(`#m-${key}`), before, after, after < before);
+  }
+  const bar = $('.bar.picks i');
+  const { today } = board.meta;
+  if (bar && previous.estimate.seconds !== model.estimate.seconds) {
+    const before = Math.max(0, Math.min(100, previous.estimate.seconds / today.seconds * 100));
+    feedback(bar, [{ width: `${before}%` }, { width: bar.style.width }], 350);
+  }
+  if (picked) {
+    const option = [...document.querySelectorAll('.opt')].find(({ dataset }) =>
+      ['decision', 'part', 'option'].every(key => picked[key] === dataset[key]));
+    const marker = option?.querySelector('.option-check, .mark');
+    if (marker) {
+      const popTarget = marker.matches('.mark') ? marker : option;
+      popTarget.classList.add('pick-pop');
+      marker.classList.add('draw-check');
+    }
+  }
+  const beforeChanges = new Set(previous.changedDecisions);
+  const afterChanges = new Set(model.changedDecisions);
+  for (const element of document.querySelectorAll('#decisions .dec')) {
+    const id = element.dataset.id;
+    if (afterChanges.has(id) && !beforeChanges.has(id)) {
+      element.classList.add('change-gutter-in');
+      element.querySelector('.chip.yours')?.classList.add('change-in');
+    }
+    if (previous.states.get(id) === 'needs' && element.dataset.state !== 'needs') element.classList.add('need-release');
+    if (filtered) element.classList.add('filter-in');
+  }
+  document.querySelectorAll('.summary-row').forEach(row => {
+    if (!beforeChanges.has(row.dataset.summary)) row.classList.add('change-in');
+  });
+  const summary = $('.summary-list');
+  if (summary) previousRows.forEach(({ el, height }, index) => {
+    if (afterChanges.has(el.dataset.summary) || el.inert) return;
+    el.inert = true;
+    el.setAttribute('aria-hidden', 'true');
+    el.style.height = '0';
+    el.style.overflow = 'hidden';
+    summary.insertBefore(el, summary.children[index] ?? null);
+    feedback(el, [{ height: `${height}px`, opacity: 1 }, { height: '0px', opacity: 0, transform: 'translateX(-6px)' }], 230).onfinish = () => {
+      el.remove();
+      if (summary.isConnected) fitSummaryList(summary);
+    };
+  });
+  const sendButton = $('#send');
+  if (!oldSend || oldSend.dataset.state === sendButton.dataset.state) return;
+  const state = sendButton.dataset.state;
+  if (oldSend.dataset.state === 'blocked' && ['ready', 'final'].includes(state)) sendButton.classList.add('send-sheen');
+  if (state === 'waiting') sendButton.classList.add('send-ring');
+}
+
+function incidentEdges(canvas, ids) {
+  return [...canvas.querySelectorAll('#edges path')].filter(({ dataset }) => ids.has(dataset.from) || ids.has(dataset.to));
+}
+
+function fadeOutgoingNodes(moved, nextNodes) {
+  const canvas = $('#canvas');
+  const outgoing = [...canvas.querySelectorAll('.node')].filter(({ dataset }) =>
+    moved.has(dataset.id) && dataset.lane !== nextNodes.get(dataset.id).lane);
+  if (!outgoing.length) return false;
+  const ids = new Set(outgoing.map(node => node.dataset.id));
+  const fades = [...outgoing, ...incidentEdges(canvas, ids)].map(element => element.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: laneFadeDuration, easing: ease, fill: 'forwards'
+  }));
+  laneFade = fades;
+  void Promise.all(fades.map(fade => fade.finished)).then(() => {
+    if (laneFade === fades) renderPipeline(true, true);
+  }, () => {});
+  return true;
+}
+
+function visibleLaneDestinations(canvas, rects, scale, pan, height = canvas.clientHeight) {
+  const bounds = canvas.getBoundingClientRect();
+  const top = Math.max(bounds.top, chromeHeight()) - bounds.top;
+  const bottom = Math.min(bounds.top + height, innerHeight) - bounds.top;
+  const right = pan + canvas.clientWidth;
+  return id => {
+    const rect = rects.get(id);
+    return rect && rect.x * scale >= pan && (rect.x + rect.w) * scale <= right
+      && rect.y * scale >= top && (rect.y + rect.h) * scale <= bottom;
+  };
+}
+
+function animateIncomingLane(canvas, moved, previous, current) {
+  if (reducedMotion.matches) return;
+  const visible = visibleLaneDestinations(canvas, current.rects, current.scale, canvas.scrollLeft);
+  const entering = new Set([...moved].filter(visible));
+  if (entering.size) for (const edge of incidentEdges(canvas, entering)) {
+    feedback(edge, [{ opacity: 0 }, { opacity: 1 }], laneFadeDuration);
+  }
+  for (const node of canvas.querySelectorAll('.node')) {
+    const id = node.dataset.id;
+    if (entering.has(id)) {
+      feedback(node, [{ opacity: 0 }, { opacity: 1 }], laneFadeDuration).onfinish = () => {
+        if (node.isConnected && !reducedMotion.matches) node.classList.add('node-ring');
+      };
+    } else if (!moved.has(id) && current.yours.has(id) && !previous.yours.has(id) && visible(id)) node.classList.add('node-ring');
+  }
+}
+
+const nodeMeasure = document.createElement('canvas').getContext('2d');
+const nodeMono = getComputedStyle(document.documentElement).getPropertyValue('--mono').trim();
+const nodeSans = getComputedStyle(document.documentElement).getPropertyValue('--sans').trim();
+const changeLabel = change => change[0].toUpperCase() + change.slice(1);
+const pipelineStyle = getComputedStyle($('#pipeline'));
+const nodeWidths = Object.fromEntries(['job', 'trigger', 'gate', 'setting'].map(kind =>
+  [kind, parseFloat(pipelineStyle.getPropertyValue(`--node-width-${kind}`))]));
+const pipelineRowGap = 12;
+
+function nodeHeight(node, width) {
+  const trigger = node.kind === 'trigger';
+  const gate = node.kind === 'gate';
+  const height = trigger ? 44 : gate || !isJob(node) ? 80 : 56;
+  const change = node.change && changeLabel(node.change);
+  if (!gate && !change) return height;
+  nodeMeasure.font = `${trigger ? '500 12px' : '600 13px'} ${nodeMono}`;
+  const nameWidth = nodeMeasure.measureText(node.name).width + (trigger ? 20 : 0);
+  nodeMeasure.font = `700 11px ${nodeSans}`;
+  const tagWidth = change ? nodeMeasure.measureText(change).width + 9 : 14;
+  const inset = trigger ? 20 : gate ? 28 : 27;
+  return height + (nameWidth + tagWidth + 8 + inset > width ? 19 : 0);
+}
+
+function layoutPipeline(nodes, edges, available) {
+  const inset = 8;
+  const rects = new Map();
+  const drawn = [...nodes.values()].filter(node => node.lane !== 'off');
+  const prByColumn = new Map();
+  const other = [];
+  for (const node of drawn) {
+    if (node.lane === 'other') {
+      other.push(node);
+    } else {
+      if (!prByColumn.has(node.col)) prByColumn.set(node.col, []);
+      prByColumn.get(node.col).push(node);
+    }
+  }
+  const columns = board.pipeline.columns.flatMap(column => {
+    const lane = prByColumn.get(column.id);
+    if (!lane) return [];
+    const width = diagramColumnWidths.get(column.id);
+    const heights = lane.map(node => nodeHeight(node, width));
+    const height = heights.reduce((sum, h) => sum + h, 0) + (lane.length - 1) * pipelineRowGap;
+    return [{ ...column, lane, width, heights, height }];
+  });
+  const columnIndex = new Map(columns.map((column, index) => [column.id, index]));
+  const skipsColumn = edges.some(([from, to]) => Math.abs(columnIndex.get(nodes.get(from).col) - columnIndex.get(nodes.get(to).col)) > 1);
+  const startY = skipsColumn ? 36 : 28;
+  const rightInset = sameColumnTrack + inset;
+  const gaps = Math.max(0, columns.length - 1);
+  const columnWidth = columns.reduce((sum, column) => sum + column.width, inset + rightInset);
+  const minGap = 2 * (edgeClearance + edgeRadius);
+  const gapX = gaps ? Math.max(minGap, Math.min(60, (available - columnWidth) / gaps)) : 0;
+  let x = inset;
+  for (const column of columns) {
+    column.x = x;
+    x += column.width + gapX;
+  }
+  const bandWidth = nodeWidths.job;
+  const width = Math.max(available, bandWidth + 2 * inset, columnWidth + gaps * gapX);
+  const bodyHeight = Math.max(0, ...columns.map(column => column.height));
+  for (const column of columns) {
+    column.top = startY + (bodyHeight - column.height) / 2;
+    let y = column.top;
+    column.lane.forEach((node, order) => {
+      const h = column.heights[order];
+      rects.set(node.id, { x: column.x, y, w: column.width, h, lane: node.lane, order });
+      y += h + pipelineRowGap;
+    });
+  }
+  let height = startY + bodyHeight + 20;
+  let band = null;
+  if (other.length) {
+    const bandY = height + 36;
+    const bandStep = bandWidth + 16;
+    const perRow = Math.max(1, Math.floor((width - 2 * inset + 16) / bandStep));
+    const heights = other.map(node => nodeHeight(node, bandWidth));
+    const stepY = Math.max(...heights) + pipelineRowGap;
+    band = bandY;
+    other.forEach((node, index) => {
+      rects.set(node.id, { x: inset + index % perRow * bandStep, y: bandY + 46 + Math.floor(index / perRow) * stepY, w: bandWidth, h: heights[index], lane: 'other' });
+    });
+    height = bandY + 46 + Math.ceil(other.length / perRow) * stepY + 12;
+  }
+  return { rects, columns, columnIndex, drawn, band, width, height };
+}
+
+function edgeHitsBox(points, box, padding, depth = 0) {
+  const left = box.x - padding, right = box.x + box.w + padding;
+  const top = box.y - padding, bottom = box.y + box.h + padding;
+  if (points.every(([x]) => x <= left) || points.every(([x]) => x >= right)
+    || points.every(([, y]) => y <= top) || points.every(([, y]) => y >= bottom)) return false;
+  const inside = ([x, y]) => x > left && x < right && y > top && y < bottom;
+  if (inside(points[0]) || inside(points.at(-1)) || depth === 8) return true;
+  if (points.length === 2 && (points[0][0] === points[1][0] || points[0][1] === points[1][1])) return true;
+  const first = [points[0]], second = [points.at(-1)];
+  while (points.length > 1) {
+    points = points.slice(1).map(([x, y], i) => [(points[i][0] + x) / 2, (points[i][1] + y) / 2]);
+    first.push(points[0]);
+    second.unshift(points.at(-1));
+  }
+  return edgeHitsBox(first, box, padding, depth + 1) || edgeHitsBox(second, box, padding, depth + 1);
+}
+
+function edgeLine(points) {
+  return points.slice(1).map((point, index) => [points[index], point]);
+}
+
+function edgeTrack(x1, y1, leave, track, enter, x2, y2) {
+  const direction = Math.sign(x2 - x1);
+  const dy1 = Math.sign(track - y1), dy2 = Math.sign(y2 - track);
+  const r1 = Math.min(edgeRadius, Math.abs(track - y1) / 2), r2 = Math.min(edgeRadius, Math.abs(y2 - track) / 2);
+  const a = [leave - direction * r1, y1], b = [leave, y1 + dy1 * r1];
+  const c = [leave, track - dy1 * r1], d = [leave + direction * r1, track];
+  const e = [enter - direction * r2, track], f = [enter, track + dy2 * r2];
+  const g = [enter, y2 - dy2 * r2], h = [enter + direction * r2, y2];
+  return [[[x1, y1], a], [a, [leave, y1], b], [b, c], [c, [leave, track], d],
+    [d, e], [e, [enter, track], f], [f, g], [g, [enter, y2], h], [h, [x2, y2]]];
+}
+
+function pipelineEdgePath(source, target, from, to, columns, rects) {
+  const clear = route => {
+    for (const box of rects.values()) {
+      const padding = box === source || box === target ? 0 : edgeObstaclePadding;
+      if (route.some(points => edgeHitsBox(points, box, padding))) return false;
+    }
+    return true;
+  };
+  const y1 = source.y + source.h / 2, y2 = target.y + target.h / 2;
+  let route;
+  if (from === to) {
+    const right = columns[from].x + columns[from].width + sameColumnTrack;
+    const left = columns[from].x - (edgeObstaclePadding + 1);
+    let direct;
+    if (Math.abs(source.order - target.order) === 1) {
+      const down = source.y < target.y;
+      direct = edgeLine([[source.x + source.w / 2, down ? source.y + source.h : source.y],
+        [target.x + target.w / 2, down ? target.y : target.y + target.h]]);
+    }
+    const endY = source === target ? y2 + target.h / 4 : y2;
+    const aroundRight = edgeLine([[source.x + source.w, y1], [right, y1], [right, endY], [target.x + target.w, endY]]);
+    const aroundLeft = edgeLine([[source.x, y1], [left, y1], [left, endY], [target.x, endY]]);
+    route = [direct, aroundRight, aroundLeft].find(candidate => candidate && clear(candidate));
+  } else {
+    const forward = from < to, direction = forward ? 1 : -1;
+    const x1 = forward ? source.x + source.w : source.x;
+    const x2 = forward ? target.x : target.x + target.w;
+    const sourceSide = forward ? source.x + columns[from].width : source.x;
+    const targetSide = forward ? target.x : target.x + columns[to].width;
+    const first = Math.min(from, to), last = Math.max(from, to);
+    const crossed = columns.slice(first + 1, last);
+    if (!crossed.length) {
+      const dx = Math.max(10, Math.abs(x2 - x1) / 2) * direction;
+      const direct = [[[x1, y1], [x1 + dx, y1], [x2 - dx, y2], [x2, y2]]];
+      const gutter = (sourceSide + targetSide) / 2;
+      const around = edgeLine([[x1, y1], [gutter, y1], [gutter, y2], [x2, y2]]);
+      route = [direct, around].find(clear);
+    } else {
+      const above = Math.min(...crossed.map(column => column.top)) - edgeClearance;
+      const below = Math.max(...crossed.map(column => column.top + column.height)) + edgeClearance;
+      const distance = track => Math.abs(track - y1) + Math.abs(track - y2);
+      const tracks = [below, above].sort((a, b) => distance(a) - distance(b));
+      const channel = (edgeClearance + edgeRadius) * direction;
+      for (const track of tracks) {
+        const candidate = edgeTrack(x1, y1, sourceSide + channel, track, targetSide - channel, x2, y2);
+        if (clear(candidate)) {
+          route = candidate;
+          break;
+        }
+      }
+    }
+  }
+  const [x, y] = route[0][0];
+  return `M${x} ${y}` + route.map(([, ...points]) => `${'LQC'[points.length - 1]}${points.map(point => point.join(' ')).join(' ')}`).join(' ');
+}
+
+function renderNode(node, rect, owned, selected) {
+  const tag = node.change ? `<span class="tag">${esc(changeLabel(node.change))}</span>` : node.kind === 'gate' ? shield : '';
+  const description = node.does + (node.seconds === null ? ' · not measured' : '');
+  const name = `<span class="node-title">${node.kind === 'trigger' ? trigger : ''}<span class="name">${esc(node.name)}</span></span>`;
+  const body = `<span class="node-head">${name}${tag ? `<span class="node-tags">${tag}</span>` : ''}</span>${node.kind === 'trigger' ? '' : `<span class="does">${esc(description)}</span>`}${owned ? '<span class="visually-hidden">Your change</span>' : ''}`;
+  const kind = nodeKind(node);
+  const style = `left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`;
+  const classes = `pipeline-node k-${esc(kind)}${node.change ? ` c-${esc(node.change)}` : ''}`;
+  return `<button type="button" class="node ${classes}${selected ? ' selected' : ''}" data-act="node" data-key="${esc(node.id)}" data-id="${esc(node.id)}" data-lane="${esc(node.lane)}"${owned ? ' data-yours="true"' : ''} aria-label="${esc(`${node.name}: ${description}${owned ? ' · Your change' : ''}`)}" aria-expanded="${selected}" style="${style}">${body}</button>`;
+}
+
+function renderPipeline(motion = true, faded = false) {
+  const { nodes, edges, yours } = model.pipeline;
+  const previous = visibleDiagram;
+  const showing = ui.tab === 'pipeline';
+  if (laneFade) {
+    if (!motion && showing) return;
+    laneFade.forEach(fade => fade.cancel());
+    laneFade = null;
+  }
+  const moved = new Set();
+  if (showing && motion && previous) {
+    for (const [id, node] of nodes) {
+      if (previous.nodes.get(id)?.lane !== node.lane) moved.add(id);
+    }
+  }
+  const canvas = $('#canvas');
+  const main = $('#main');
+  const style = getComputedStyle(main);
+  const available = canvas.clientWidth || main.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const pan = requestedPan;
+  const { rects, columns, columnIndex, drawn, band, width, height } = layoutPipeline(nodes, edges, available);
+  const scale = Math.max(minimumDiagramScale, Math.min(1, available / width));
+  const displayWidth = Math.max(available, Math.ceil(width * scale));
+  const displayHeight = Math.max(160, Math.ceil(height * scale));
+  if (moved.size && !faded && !reducedMotion.matches) {
+    const destinationPan = Math.min(pan, Math.max(0, displayWidth - available));
+    const visible = visibleLaneDestinations(canvas, rects, scale, destinationPan, displayHeight);
+    const leaving = new Set([...moved].filter(visible));
+    if (leaving.size && fadeOutgoingNodes(leaving, nodes)) return;
+  }
+  if (!rects.has(ui.node)) ui.node = null;
+  const active = document.activeElement;
+  const focusNode = active?.matches('.node') ? active.dataset.id : null;
+  const focusDetails = active?.closest('#node-details .popover') ? controlKey(active) : null;
+  const paths = edges.map(([a, b]) => {
+    const source = nodes.get(a), target = nodes.get(b);
+    const path = pipelineEdgePath(rects.get(a), rects.get(b), columnIndex.get(source.col), columnIndex.get(target.col), columns, rects);
+    const style = `${a === ui.node || b === ui.node ? 'selected' : ''}${source.change === 'new' || target.change === 'new' ? ' new' : ''}`;
+    return `<path class="${style}" data-from="${esc(a)}" data-to="${esc(b)}" d="${path}"/>`;
+  }).join('');
+  const buttons = drawn.map(node => renderNode(node, rects.get(node.id), yours.has(node.id), node.id === ui.node)).join('');
+  const shaping = nodeDecisions();
+  let popover = '';
+  if (ui.node !== null) {
+    const node = nodes.get(ui.node);
+    popover = `<section class="popover" tabindex="-1" aria-label="${esc(`${node.name} details`)}"><div class="popover-head"><h2>${esc(node.name)}</h2>${shaping.length ? `<span class="caption">${count(shaping.length, 'decision')}</span>` : ''}</div>
+      ${shaping.length ? `<div class="popover-list"><ul>${shaping.map(decision => `<li><button type="button" class="decision-jump" data-act="jump" data-key="${esc(decision.id)}"><span>${esc(decisionName(decision))}</span><span class="value${changed(decision) ? ' yours' : ''}">${esc(answerLabel(decision))}${changed(decision) ? chip('yours', 'Your change') : ''}</span></button></li>`).join('')}</ul></div><div class="popover-footer"><p class="popover-more" hidden></p><button type="button" data-act="jump">Go to these decisions</button></div>` : '<p>No decision in this round shapes this job.</p>'}</section>`;
+  }
+  const laneLabel = $('#other-lane-label');
+  laneLabel.hidden = band === null;
+  if (band !== null) laneLabel.style.top = `${band * scale}px`;
+  canvas.innerHTML = `<div id="diagram-space" style="width:${displayWidth}px;height:${displayHeight}px"><div id="diagram-art"><div id="world" style="width:${width}px;height:${height}px;transform:scale(${scale})"><svg id="edges" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">${paths}</svg>
+    ${columns.map(column => `<span class="stage" style="left:${column.x}px">${esc(column.label)}</span>`).join('')}${buttons}</div></div></div>`;
+  $('#node-details').innerHTML = popover;
+  const current = { nodes, rects, scale, columns, yours };
+  if (showing || !previous) visibleDiagram = current;
+  if (showing) {
+    applyPipelinePan(canvas, pan);
+    if (ui.node !== null && ui.keyboardNode) revealFocusedNode(ui.node);
+    updatePanHints();
+    renderPipelineChanges();
+    if (motion && previous) animateIncomingLane(canvas, moved, previous, current);
+    placeNodePopover();
+    if (focusNode) {
+      focusDiagramNode(diagramNode(focusNode));
+    } else if (focusDetails) {
+      const popup = visibleNodePopover();
+      const replacement = popup && [...popup.querySelectorAll('button')].find(button => controlKey(button) === focusDetails);
+      if (popup) (replacement ?? popup).focus({ preventScroll: true });
+      else focusDiagramNode(diagramNode(ui.node));
+    }
+  } else setPipelineMore(false);
+}
+
+function renderPipelineChanges() {
+  const strip = $('.pipeline-changes');
+  const active = document.activeElement;
+  const restoreFocus = strip.contains(active);
+  const wasOpen = Boolean($('#pipeline-more-list:not([hidden])'));
+  const { removed, nodes, wide } = model.pipeline;
+  const entries = [...removed].map(([node, decision]) => ({ decision, node, label: `${nodes.get(node).name} removed` }));
+  let provider;
+  for (const id of model.changedDecisions) {
+    if (!wide.has(id)) continue;
+    const decision = decisionsById.get(id);
+    const options = decision.parts.flatMap(part => selectedOptions(decision, part));
+    const runner = options.find(option => option.effect && Object.hasOwn(option.effect, 'rate'));
+    const description = options.map(option => option.note).filter(Boolean).join(' · ')
+      || (runner?.effect.unmeasured ? "Times are from today's runners. Speed here is not measured." : '');
+    const label = runner
+      ? `${runner.label}${runner.effect.unmeasured ? " · timing from today's runners" : ''}`
+      : `${decisionName(decision)}: ${answerLabel(decision)}`;
+    const entry = { decision: id, label, description };
+    if (!provider && runner) provider = entry;
+    else entries.push(entry);
+  }
+  const entryButton = ({ decision, node, label, description }, classes) =>
+    `<button type="button" class="${classes}" data-act="jump" data-key="${esc(decision)}"${node ? ` data-node="${esc(node)}"` : ''}${description ? ` title="${esc(description)}" aria-label="${esc(`${label}. ${description}`)}"` : ''}>${esc(label)}</button>`;
+  const total = entries.length + Number(Boolean(provider));
+  strip.innerHTML = entries.map(entry => entryButton(entry, 'chip yours')).join('')
+    + (total ? '<button type="button" class="chip" data-act="pipeline-more" aria-controls="pipeline-more-list" aria-expanded="false">+0 more</button>' : '')
+    + (provider ? entryButton(provider, 'chip yours pipeline-provider') : '');
+  if (!total) {
+    if (restoreFocus) $('#canvas').focus({ preventScroll: true });
+    return;
+  }
+  const buttons = [...strip.children].slice(0, entries.length);
+  const more = strip.querySelector('[data-act="pipeline-more"]');
+  const providerButton = strip.querySelector('.pipeline-provider');
+  const providerMin = providerButton ? Math.min(120, providerButton.scrollWidth) : 0;
+  const gap = parseFloat(getComputedStyle(strip).columnGap);
+  const width = strip.clientWidth;
+  const prefixes = [0];
+  for (const button of buttons) prefixes.push(prefixes.at(-1) + button.getBoundingClientRect().width);
+  let shown = entries.length;
+  let showProvider = Boolean(provider);
+  for (; shown >= 0; shown--) {
+    if ((provider ? [true, false] : [false]).some(show => {
+      const hidden = entries.length - shown + Number(Boolean(provider) && !show);
+      more.textContent = `+${hidden} more`;
+      const itemCount = shown + Number(show) + Number(hidden > 0);
+      const needed = prefixes[shown] + (show ? providerMin : 0)
+        + (hidden ? more.getBoundingClientRect().width : 0) + Math.max(0, itemCount - 1) * gap;
+      if (needed > width) return false;
+      showProvider = show;
+      return true;
+    })) break;
+  }
+  shown = Math.max(0, shown);
+  buttons.slice(shown).forEach(button => button.remove());
+  const overflow = entries.slice(shown);
+  if (provider && !showProvider) {
+    providerButton.remove();
+    overflow.push(provider);
+  }
+  if (overflow.length) {
+    more.textContent = `+${overflow.length} more`;
+    strip.insertAdjacentHTML('beforeend', `<section id="pipeline-more-list" class="popover" aria-label="More pipeline changes" hidden><h2>More changes</h2><ul>${overflow.map(entry => `<li>${entryButton(entry, 'decision-jump')}</li>`).join('')}</ul></section>`);
+    if (wasOpen) setPipelineMore(true);
+  } else more.remove();
+  if (restoreFocus) {
+    const replacement = [...strip.querySelectorAll('button')].find(button =>
+      !button.closest('[hidden]') && controlKey(button) === controlKey(active) && button.dataset.node === active.dataset.node);
+    (replacement ?? (more.isConnected ? more : strip.querySelector('button')) ?? $('#canvas')).focus({ preventScroll: true });
+  }
+}
+
+function setPipelineMore(open, moveFocus = false) {
+  const popup = $('#pipeline-more-list');
+  if (!popup) return false;
+  const button = $('[data-act="pipeline-more"]');
+  popup.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  if (open) {
+    const width = button.parentElement.clientWidth;
+    popup.style.left = `${Math.max(0, Math.min(button.offsetLeft, width - popup.offsetWidth))}px`;
+  }
+  if (moveFocus) (open ? popup.querySelector('button') : button).focus({ preventScroll: true });
+  return true;
+}
+
+function maxPipelinePan(canvas) {
+  return Math.max(0, canvas.scrollWidth - canvas.clientWidth);
+}
+
+function applyPipelinePan(canvas, offset) {
+  canvas.scrollTo({ left: Math.min(offset, maxPipelinePan(canvas)), behavior: 'instant' });
+  appliedPan = canvas.scrollLeft;
+}
+
+function updatePanHints() {
+  const canvas = $('#canvas');
+  const pipeline = $('#pipeline');
+  if (pipeline.hidden || !visibleDiagram) return;
+  const pan = canvas.scrollLeft;
+  const canvasLeft = canvas.getBoundingClientRect().left + canvas.clientLeft;
+  const canvasRight = canvasLeft + canvas.clientWidth;
+  for (const heading of canvas.querySelectorAll('#world > .stage')) {
+    const { left, right } = heading.getBoundingClientRect();
+    heading.classList.toggle('clipped', left < canvasLeft || right > canvasRight);
+  }
+  const left = pan > 1;
+  const right = pan + canvas.clientWidth < canvas.scrollWidth - 1;
+  const leftButton = $('#pan-left'), rightButton = $('#pan-right');
+  const focused = document.activeElement;
+  $('.pan-controls').hidden = !left && !right;
+  leftButton.hidden = !left;
+  rightButton.hidden = !right;
+  pipeline.classList.toggle('more-left', left);
+  pipeline.classList.toggle('more-right', right);
+  if (focused === leftButton && !left || focused === rightButton && !right) {
+    (left ? leftButton : right ? rightButton : canvas).focus({ preventScroll: true });
+  }
+}
+
+function panPipeline(direction) {
+  const canvas = $('#canvas');
+  const { columns, scale } = visibleDiagram;
+  const end = canvas.scrollWidth - canvas.clientWidth;
+  const origin = columns[0]?.x ?? 0;
+  const stops = [end];
+  for (let index = columns.length - 1; index > 0; index--) {
+    const offset = (columns[index].x - origin) * scale;
+    if (stops[0] - offset >= 80) stops.unshift(offset);
+  }
+  const left = canvas.scrollLeft;
+  const target = direction === 'right'
+    ? stops.find(stop => stop > left + 1) ?? end
+    : stops.findLast(stop => stop < left - 1) ?? 0;
+  requestedPan = target;
+  applyPipelinePan(canvas, target);
+  updatePanHints();
+  placeNodePopover();
+}
+
+function updatePopoverOverflow(list) {
+  const bottom = list.getBoundingClientRect().bottom;
+  let remaining = 0;
+  for (let row = list.lastElementChild; row && row.getBoundingClientRect().bottom > bottom + 1; row = row.previousElementSibling) remaining++;
+  list.parentElement.classList.toggle('more', remaining > 0);
+  list.closest('.popover').querySelector('.popover-more').textContent = remaining ? `${remaining} more below` : '';
+}
+
+function placeNodePopover() {
+  if (ui.node === null || ui.tab !== 'pipeline' || !visibleDiagram) return;
+  const canvas = $('#canvas');
+  const popup = $('#node-details .popover');
+  if (!popup) return;
+  const { rects, scale } = visibleDiagram;
+  const pan = canvas.scrollLeft;
+  const scaleRect = ({ x, y, w, h }) => ({ x: x * scale - pan, y: y * scale, w: w * scale, h: h * scale });
+  const list = popup.querySelector('ul');
+  const more = popup.querySelector('.popover-more');
+  const node = scaleRect(rects.get(ui.node));
+  const gap = 10;
+  const bounds = canvas.getBoundingClientRect();
+  const minY = Math.max(0, chromeHeight() - bounds.top) + gap;
+  const maxY = Math.min(innerHeight, bounds.top + canvas.clientHeight) - bounds.top - gap;
+  const visibleHeight = maxY - minY;
+  popup.hidden = visibleHeight <= 0;
+  if (popup.hidden) return;
+  const cap = Math.min(340, visibleHeight);
+  const maxWidth = Math.min(360, canvas.clientWidth - 2 * gap);
+  const minX = gap;
+  const maxX = canvas.clientWidth - gap;
+  const scroll = list?.scrollTop ?? 0;
+  if (list) list.style.height = '';
+  const wholeRows = () => {
+    if (!list) return { rows: 0, listHeight: null };
+    const available = list.getBoundingClientRect().height;
+    const start = list.getBoundingClientRect().top - list.scrollTop;
+    let rows = 0, listHeight = 0;
+    for (const row of list.children) {
+      const height = row.getBoundingClientRect().bottom - start;
+      if (height > available + .02) break;
+      rows++;
+      listHeight = height;
+    }
+    return { rows, listHeight: listHeight || available };
+  };
+  const sideRight = Math.max(minX, node.x + node.w + gap);
+  const sideLeft = Math.min(maxX, node.x - gap);
+  const boxes = [...rects.values()].map(scaleRect);
+  const nearX = Math.max(minX, Math.min(node.x, maxX - maxWidth));
+  const below = Math.max(minY, node.y + node.h + gap);
+  const above = Math.min(maxY, node.y - gap);
+  const candidates = [
+    { x: nearX, y: below, h: Math.min(cap, maxY - below) },
+    ...(sideRight + maxWidth <= maxX ? [{ x: sideRight, y: node.y, h: cap }] : []),
+    ...(sideLeft - maxWidth >= minX ? [{ x: sideLeft - maxWidth, y: node.y, h: cap }] : []),
+    { x: nearX, y: above, h: Math.min(cap, above - minY), above: true }
+  ].filter(area => area.h > 0);
+  popup.style.width = `${maxWidth}px`;
+  let best = null;
+  for (const area of candidates) {
+    const compact = area.h < 170;
+    popup.classList.toggle('compact', compact);
+    if (list) list.style.height = '';
+    popup.style.maxHeight = `${area.h}px`;
+    if (more) more.hidden = true;
+    let fit = wholeRows();
+    const overflow = list && fit.rows < list.childElementCount;
+    if (overflow) {
+      more.hidden = false;
+      fit = wholeRows();
+    }
+    const { rows, listHeight } = fit;
+    if (list) list.style.height = `${listHeight}px`;
+    const height = popup.getBoundingClientRect().height;
+    if (popup.scrollHeight > popup.clientHeight + 1 || (list && listHeight <= 0)) continue;
+    const top = Math.max(minY, Math.min(area.above ? area.y - height : area.y, maxY - height));
+    const overlaps = box => area.x < box.x + box.w && area.x + maxWidth > box.x
+      && top < box.y + box.h && top + height > box.y;
+    if (overlaps(node)) continue;
+    const covered = boxes.filter(overlaps).length;
+    if (!best || rows > best.rows || (rows === best.rows && covered < best.covered)) {
+      best = { ...area, top, rows, listHeight, overflow, covered, compact };
+    }
+  }
+  if (!best) {
+    popup.hidden = true;
+    return;
+  }
+  popup.classList.toggle('compact', best.compact);
+  popup.style.maxHeight = `${best.h}px`;
+  if (list) {
+    more.hidden = !best.overflow;
+    list.style.height = `${best.listHeight}px`;
+    list.scrollTop = scroll;
+    updatePopoverOverflow(list);
+  }
+  popup.style.top = `${best.top}px`;
+  popup.style.left = `${best.x}px`;
+}
+
+
+function render({ picked, filtered = false, undoFocus = null } = {}) {
+  const focused = document.activeElement;
+  const focusKey = focused?.dataset.act ? controlKey(focused) : null;
+  const previous = model;
+  const animate = previous && !reducedMotion.matches;
+  const oldSend = animate ? $('#send') : null;
+  const previousRows = animate ? [...document.querySelectorAll('.summary-row')].map(el => ({ el, height: el.offsetHeight })) : [];
+  closeOption();
+  model = boardModel();
+  const total = board.decisions.length;
+  const answered = total - model.tally.needs;
+  const pipelineTab = ui.tab === 'pipeline';
+  $('#main').classList.toggle('pipeline', pipelineTab);
+  $('#decisions').hidden = pipelineTab;
+  $('#pipeline').hidden = !pipelineTab;
+  $('#tab-decisions').setAttribute('aria-pressed', String(!pipelineTab));
+  $('#tab-pipeline').setAttribute('aria-pressed', String(pipelineTab));
+  $('#tab-decisions .mono').textContent = total;
+  $('#tab-pipeline .mono').textContent = count([...model.pipeline.nodes.values()].filter(node => node.lane !== 'off' && isJob(node)).length, 'job');
+  const sent = answersSent();
+  $('#decisions').classList.toggle('read-only', sent);
+  $('.pick-key .hint').textContent = sent ? 'choices are read-only' : 'point at an option for details';
+  $('#toolbar').hidden = pipelineTab;
+  const tabs = $('#tabs');
+  const tabHost = $(pipelineTab ? '#main-head' : '#filter-controls');
+  if (tabs.parentElement !== tabHost) {
+    const keepTabFocus = tabs.contains(focused);
+    tabHost.append(tabs);
+    if (keepTabFocus) focused.focus({ preventScroll: true });
+  }
+  $('#headline').innerHTML = pipelineTab
+    ? `<h1>The pipeline your picks give.</h1>${sent ? '' : '<p>It redraws on every change. Nothing is sent yet.</p>'}`
+    : sent ? '<h1>Decisions</h1>' : `<h1>${answered === total ? total : `${answered} of ${total}`} answered. Change what you disagree with.</h1>`;
+  renderRail(total);
+  if (undoFocus) focusRailAfterUndo(undoFocus);
+  renderDecisions();
+  sizeSignalColumns();
+  sizeRowHeadings();
+  sizeCardRates();
+  measureToolbar();
+  renderPipeline();
+  updateSectionAnchor();
+  if (animate) renderFeedback(previous, oldSend, previousRows, picked, filtered);
+  if (!undoFocus && focusKey && !focused.isConnected) {
+    const replacement = [...document.querySelectorAll('button[data-act]')].find(button => !button.closest('[inert]') && controlKey(button) === focusKey);
+    const activeFilter = $('#filters [aria-pressed="true"]');
+    if (replacement && !replacement.disabled) replacement.focus({ preventScroll: true });
+    else if (!pipelineTab && focused.dataset.act === 'fold') focusFoldResult(focused.dataset.key, ui.folds.get(focused.dataset.key));
+    else if (!pipelineTab && focused.dataset.act === 'pick') focusActionResult(activeFilter);
+  }
+}
+
+function decisionElement(id) {
+  return [...$('#decisions').querySelectorAll('.dec')].find(element => element.dataset.id === id);
+}
+
+function pickedControl(element, part, option) {
+  return element && [...element.querySelectorAll('.opt:not(:disabled):not([aria-disabled="true"])')]
+    .find(button => button.dataset.part === part && button.dataset.option === option);
+}
+
+function focusFoldResult(section, fold) {
+  const element = [...$('#decisions').querySelectorAll('[data-section]')].find(element => element.dataset.section === section);
+  const retained = element && [...element.querySelectorAll('.dec')].find(decision => fold?.members.has(decision.dataset.id));
+  focusActionResult(retained ?? element);
+}
+
+function railUndoOrder(button) {
+  const buttons = [...button.closest('.summary-list').querySelectorAll('.summary-row:not([inert]) .undo-icon')];
+  const index = buttons.indexOf(button);
+  return [...buttons.slice(index + 1), ...buttons.slice(0, index).reverse()].map(candidate => candidate.dataset.key);
+}
+
+function focusRailAfterUndo(ids) {
+  const buttons = new Map([...document.querySelectorAll('.summary-row:not([inert]) .undo-icon')].map(button => [button.dataset.key, button]));
+  const target = buttons.get(ids.find(id => buttons.has(id))) ?? $('#reset') ?? $('#send');
+  target.focus();
+}
+
+function changePick(button, recommended) {
+  if (frozen()) return;
+  const decision = decisionsById.get(button.dataset.decision);
+  const part = decision.parts.find(item => item.id === button.dataset.part);
+  if (partWaits(decision, part)) return;
+  const option = button.dataset.option;
+  const prior = valueOf(decision, part);
+  let value;
+  if (recommended) value = button.hasAttribute('data-restore-load') ? firstPicks[decision.id][part.id]
+    : part.multi && (part.rec != null || !decision.optional) ? ids(part.rec) : part.rec;
+  else if (part.multi) {
+    const selected = ids(prior);
+    if (selected.includes(option)) value = selected.filter(id => id !== option);
+    else if (part.options.find(item => item.id === option).alone) value = [option];
+    else value = part.options.filter(item => item.id === option || (!item.alone && selected.includes(item.id))).map(item => item.id);
+    if (!value.length && decision.optional && part.rec === null) value = null;
+  } else value = decision.optional && part.rec === null && prior === option ? null : option;
+  beforeReset = null;
+  picks[decision.id][part.id] = value;
+  render({ picked: !recommended && ids(value).includes(option) ? button.dataset : null });
+  if (recommended) {
+    const option = part.options.find(option => ids(value).includes(option.id));
+    const element = decisionElement(decision.id);
+    if (element) focusActionResult(pickedControl(element, part.id, option?.id) ?? element);
+    else jumpToDecision(decision.id, option && { part: part.id, option: option.id });
+  }
+}
+
+function stickyControls() {
+  return $(ui.tab === 'pipeline' ? '#main-head' : '#toolbar');
+}
+
+function measureToolbar() {
+  $('#main').style.setProperty('--filter-height', `${stickyControls().offsetHeight}px`);
+}
+
+function chromeHeight() {
+  return $('#topbar').offsetHeight + stickyControls().offsetHeight;
+}
+
+function keepMainFocusVisible(control) {
+  if (!control.matches('a[href], button, [tabindex]') || !control.closest('#main')) return;
+  scrollMain(control, { nearest: true, focused: true });
+}
+
+function selectTab(tab, restore = true) {
+  if (tab === ui.tab) return;
+  if (ui.tab === 'decisions') decisionsScroll = window.scrollY;
+  ui.tab = tab;
+  ui.node = null;
+  history.replaceState(null, '', tab === 'pipeline' ? '#pipeline' : location.pathname + location.search);
+  if (tab === 'pipeline') scrollMain(null, { immediate: true });
+  render();
+  if (tab === 'decisions' && restore) scrollMain(null, { immediate: true, offset: decisionsScroll });
+  updateSectionAnchor();
+}
+
+function mainScrollTop(element) {
+  const controls = stickyControls();
+  return $('#topbar').getBoundingClientRect().height
+    + (controls.contains(element) ? 0 : controls.getBoundingClientRect().height)
+    + (element.closest('.signal-table')?.tHead.getBoundingClientRect().height ?? 0) + 12;
+}
+
+function scrollMain(element, { nearest = false, focused = false, immediate = false, offset = 0, topIfClamped = false } = {}) {
+  const place = () => {
+    if (!element) {
+      if (window.scrollY !== offset) {
+        suspendOptionHover();
+        window.scrollTo(0, offset);
+      }
+      return null;
+    }
+    if (!element.isConnected || (focused && document.activeElement !== element)) return null;
+    measureToolbar();
+    const top = mainScrollTop(element);
+    const rect = element.getBoundingClientRect();
+    const bottom = innerHeight - 16;
+    let delta = !nearest || rect.top < top ? rect.top - top : Math.max(0, Math.min(rect.top - top, rect.bottom - bottom));
+    if (topIfClamped) {
+      const page = document.scrollingElement;
+      if (window.scrollY + delta > page.scrollHeight - page.clientHeight + 1) delta = -window.scrollY;
+    }
+    if (Math.abs(delta) > 0.5) {
+      suspendOptionHover();
+      window.scrollBy(0, delta);
+    }
+    updateSectionAnchor();
+    return top;
+  };
+  if (immediate) {
+    place();
+    return;
+  }
+  requestAnimationFrame(() => {
+    const top = place();
+    if (top == null) return;
+    requestAnimationFrame(() => {
+      if (!element.isConnected || (focused && document.activeElement !== element)) return;
+      if (mainScrollTop(element) !== top) place();
+    });
+  });
+}
+
+function scrollToElement(element) {
+  if (!element) return;
+  element.focus({ preventScroll: true });
+  scrollMain(element);
+}
+
+function nodeDecisions() {
+  const { shapedBy, wide } = model.pipeline;
+  return [...(shapedBy.get(ui.node) ?? [])].sort((a, b) => Number(wide.has(a.id)) - Number(wide.has(b.id)) || Number(changed(b)) - Number(changed(a)));
+}
+
+function jumpToDecision(id, pick = null) {
+  const target = id ? decisionsById.get(id) : nodeDecisions()[0];
+  if (!target) return;
+  suspendOptionHover();
+  pinnedAnchor = null;
+  let element = ui.tab === 'decisions' ? decisionElement(target.id) : null;
+  if (!element) {
+    setFilter('all');
+    openFold(target.section);
+    if (ui.tab === 'decisions') render();
+    else selectTab('decisions', false);
+    element = decisionElement(target.id);
+  }
+  if (!element) return;
+  focusActionResult((pick && pickedControl(element, pick.part, pick.option)) || element);
+  scrollMain(element);
+  element?.classList.add('flash');
+}
+
+function pipelineJumpPick(button) {
+  if (!button.closest('.pipeline-changes')) return null;
+  const decision = decisionsById.get(button.dataset.key);
+  const node = button.dataset.node;
+  const changedPicks = decision.parts.flatMap(part => selectedOptions(decision, part)
+    .filter(option => !ids(part.rec).includes(option.id) && (!node || option.effect?.nodes?.[node]?.lane === 'off'))
+    .map(option => ({ part: part.id, option: option.id })));
+  return changedPicks.length === 1 ? changedPicks[0] : null;
+}
+
+function showDecisionsFilter(filter, fromRail = false) {
+  const changedFilter = setFilter(filter);
+  if (ui.tab !== 'decisions') selectTab('decisions', false);
+  else if (changedFilter) render({ filtered: true });
+  else if (!fromRail) return;
+  if (fromRail) $('#filters [aria-pressed="true"]')?.focus({ preventScroll: true });
+  const first = $('#decisions .section, #decisions .empty');
+  if (first) scrollMain(first, { topIfClamped: true });
+}
+
+async function getData() {
+  const response = await fetch('/data', { cache: 'no-store' });
+  if (!response.ok) throw new Error('Board not available');
+  return response.json();
+}
+
+async function poll(round) {
+  while (ui.send === 'waiting') {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    let next;
+    try { next = await getData(); } catch { continue; }
+    if (next.meta.round > round) {
+      load(next);
+      return;
+    }
+  }
+}
+
+function prepareDelivery({ base, exposure }) {
+  const branch = base.slice(0, base.lastIndexOf('@') < 0 ? base.length : base.lastIndexOf('@'));
+  const options = [
+    ['ignored', 'Leave ignored', 'Two files in docs/. Not committed, and git ignores them.'],
+    ['local', 'Keep it local', 'Two files in docs/. Not committed. git shows them as new files.'],
+    ['pr', 'Open a Pull Request', `A new branch with the two files, pushed, and a pull request into ${branch}.`]
+  ];
+  deliveryDialog.querySelector('.card-grid').innerHTML = options.map(([mode, label, description]) => {
+    const recommended = mode === 'local';
+    const notice = mode === 'pr' && exposure ? ' aria-describedby="delivery-exposure"' : '';
+    return `<div class="card"><button type="button" class="opt" data-delivery="${mode}" aria-pressed="${recommended}"${notice}><span class="card-head"><b>${esc(label)}</b><span class="card-marks">${recommended ? chip('blue', 'Rec') : ''}${mark}</span></span><span class="card-desc">${esc(description)}</span></button></div>`;
+  }).join('');
+  const notice = $('#delivery-exposure');
+  notice.textContent = exposure ?? '';
+  notice.hidden = !exposure;
+  $('#delivery-open').checked = true;
+}
+
+function openDelivery() {
+  closeOption();
+  $('#delivery-error').hidden = true;
+  deliveryDialog.returnValue = '';
+  deliveryDialog.showModal();
+  deliveryDialog.querySelector('[data-delivery][aria-pressed="true"]').focus({ preventScroll: true });
+}
+
+function setDeliveryPosting(posting) {
+  const submit = $('#delivery-send');
+  submit.setAttribute('aria-disabled', String(posting));
+  submit.setAttribute('aria-busy', String(posting));
+  for (const control of deliveryDialog.querySelectorAll('[data-delivery], #delivery-open, #delivery-cancel')) {
+    control.disabled = posting;
+  }
+}
+
+function finishDelivery({ mode, open }) {
+  ui.send = 'sent';
+  ui.node = null;
+  pinnedAnchor = null;
+  if (laneFade) {
+    laneFade.forEach(fade => fade.cancel());
+    laneFade = null;
+  }
+  $('#done .brand').prepend($('#topbar .brand svg').cloneNode(true));
+  $('#done .done-check').innerHTML = check;
+  $('#done-choice').textContent = `${deliveryDestinations[mode]}${open ? ' · opens in your browser' : ''}`;
+  $('#topbar').hidden = true;
+  $('#board').hidden = true;
+  deliveryDialog.close('confirm');
+  $('#done').hidden = false;
+  $('#done .done-check').classList.add('draw-check');
+  $('#done h1').focus();
+}
+
+async function send(delivery) {
+  if (model.tally.needs || frozen()) return;
+  const round = board.meta.round;
+  const { seconds, minutes, cost, partial } = model.estimate;
+  const more = model.nextTopics > 0;
+  if (!more && !delivery) {
+    openDelivery();
+    return;
+  }
+  const payload = JSON.stringify({ round, final: !more, ...(!more ? { delivery } : {}), answers: picks, changed: model.changedDecisions, waiting: model.waiting, estimate: { seconds, minutes, cost, partial: partial || model.pipeline.timingUnmeasured } });
+  ui.posting = true;
+  if (more) render();
+  else {
+    $('#delivery-error').hidden = true;
+    setDeliveryPosting(true);
+  }
+  try {
+    const response = await fetch('/answers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload });
+    if (!response.ok) throw new Error('Answers not accepted');
+  } catch {
+    ui.posting = false;
+    if (!more) {
+      setDeliveryPosting(false);
+      $('#delivery-error').hidden = false;
+      return;
+    }
+    ui.send = 'failed';
+    render();
+    return;
+  }
+  ui.posting = false;
+  if (!more) {
+    finishDelivery(delivery);
+    return;
+  }
+  ui.send = 'waiting';
+  render();
+  void poll(round);
+}
+
+function diagramNode(id) {
+  return [...$('#canvas').querySelectorAll('.node')].find(node => node.dataset.id === id);
+}
+
+function visibleNodePopover() {
+  return $('#node-details .popover:not([hidden])');
+}
+
+function closeNode(restoreFocus = false) {
+  if (ui.node === null) return;
+  const node = diagramNode(ui.node);
+  ui.node = null;
+  node?.classList.remove('selected');
+  node?.setAttribute('aria-expanded', 'false');
+  for (const edge of document.querySelectorAll('#edges path.selected')) edge.classList.remove('selected');
+  $('#node-details').replaceChildren();
+  if (restoreFocus) focusDiagramNode(node, true);
+}
+
+function revealFocusedNode(id) {
+  const rect = visibleDiagram?.rects.get(id);
+  if (!rect) return;
+  const canvas = $('#canvas');
+  const { scale } = visibleDiagram;
+  const fade = parseFloat(getComputedStyle($('#pipeline')).getPropertyValue('--edge-fade-width'));
+  const ring = 6;
+  const end = maxPipelinePan(canvas);
+  const pan = Math.min(requestedPan, end);
+  const left = rect.x * scale - ring;
+  const right = (rect.x + rect.w) * scale + ring - canvas.clientWidth;
+  const minPan = right + (pan < end - 1 ? fade : 0);
+  const maxPan = left - (pan > 1 ? fade : 0);
+  const next = Math.max(0, Math.min(end, pan < minPan ? Math.ceil(right + fade) : pan > maxPan ? Math.floor(left - fade) : pan));
+  if (next !== pan) requestedPan = next;
+  if (canvas.scrollLeft !== next) applyPipelinePan(canvas, next);
+}
+
+function focusDiagramNode(node, reveal = false) {
+  if (!node) return;
+  restoringNodeFocus = true;
+  node.focus({ preventScroll: true });
+  restoringNodeFocus = false;
+  if (reveal) {
+    revealFocusedNode(node.dataset.id);
+    scrollMain(node, { nearest: true, immediate: true });
+  }
+}
+
+function focusNodeDetails(node) {
+  if (!node) return;
+  scrollMain(node, { nearest: true, immediate: true });
+  placeNodePopover();
+  const popup = visibleNodePopover();
+  (popup?.querySelector('button') ?? popup)?.focus({ preventScroll: true });
+}
+
+function tabFromNodeDetails(event) {
+  if (ui.node === null) return;
+  const popup = visibleNodePopover();
+  const node = diagramNode(ui.node);
+  if (!popup || !node) return;
+  if (event.target === node && !event.shiftKey) {
+    event.preventDefault();
+    focusNodeDetails(node);
+    return;
+  }
+  if (!popup.contains(event.target)) return;
+  const controls = popup.querySelectorAll('button');
+  const boundary = event.shiftKey ? controls[0] : controls[controls.length - 1];
+  if (event.target !== (boundary ?? popup)) return;
+  const adjacent = event.shiftKey ? node.previousElementSibling : node.nextElementSibling;
+  if (adjacent?.matches('.node')) {
+    event.preventDefault();
+    closeNode();
+    focusDiagramNode(adjacent, true);
+  } else if (event.shiftKey) {
+    event.preventDefault();
+    closeNode();
+    $('#canvas').focus({ preventScroll: true });
+  }
+}
+
+function withinNodeDetails(element) {
+  return element?.closest('#node-details .popover') || (element?.matches('.node') && element.dataset.id === ui.node);
+}
+
+function keepDetailsFocusVisible(control) {
+  const list = control.closest('.popover ul');
+  if (!list) return;
+  const bounds = list.getBoundingClientRect();
+  const rect = control.getBoundingClientRect();
+  if (rect.top < bounds.top) list.scrollTop += rect.top - bounds.top;
+  else if (rect.bottom > bounds.bottom) list.scrollTop += rect.bottom - bounds.bottom;
+}
+
+const controlKey = ({ dataset }) => JSON.stringify([dataset.act, dataset.key, dataset.decision, dataset.part, dataset.option]);
+const optionPanel = $('#option-popover');
+const optionSelector = '.segments .opt';
+let optionOrigin = null;
+let optionDismissed = null;
+let optionTimer = 0;
+let scrollFrame = 0;
+let clickedOption = null;
+let pickPoint = null;
+let pointerPosition = null;
+let hoverSuspended = false;
+let suppressedOptionFocus = null;
+
+function focusActionResult(target) {
+  if (!target) return;
+  closeOption();
+  suspendOptionHover();
+  suppressedOptionFocus = target.matches(optionSelector) ? target : null;
+  target.focus({ preventScroll: true });
+}
+
+function suspendOptionHover() {
+  hoverSuspended = true;
+  clearTimeout(optionTimer);
+  if (!optionOrigin?.matches(':focus-visible') && !optionPanel.contains(document.activeElement)) closeOption();
+}
+
+function closeOption() {
+  clearTimeout(optionTimer);
+  optionOrigin = null;
+  optionPanel.hidden = true;
+  optionPanel.replaceChildren();
+}
+
+function positionOption() {
+  if (!optionOrigin) return;
+  const origin = optionOrigin.getBoundingClientRect();
+  const topbar = chromeHeight() + (optionOrigin.closest('.signal-table')?.tHead.offsetHeight ?? 0);
+  if (origin.bottom <= topbar || origin.top >= innerHeight) {
+    closeOption();
+    return;
+  }
+  const decision = optionOrigin.closest('.dec');
+  let chipTop = origin.top, chipBottom = origin.bottom;
+  for (const chip of decision.querySelectorAll(optionSelector)) {
+    if (chip === optionOrigin) continue;
+    const { top, bottom } = chip.getBoundingClientRect();
+    chipTop = Math.min(chipTop, top);
+    chipBottom = Math.max(chipBottom, bottom);
+  }
+  const column = $('#decisions').getBoundingClientRect();
+  const minLeft = Math.max(12, column.left);
+  const maxRight = Math.min(document.documentElement.clientWidth - 12, column.right);
+  optionPanel.style.maxWidth = `${maxRight - minLeft}px`;
+  const left = Math.min(Math.max(minLeft, origin.left), maxRight - optionPanel.offsetWidth);
+  optionPanel.style.maxHeight = '';
+  const { width, height } = optionPanel.getBoundingClientRect();
+  const candidates = [
+    { below: true, room: innerHeight - chipBottom - 12 },
+    { below: false, room: chipTop - topbar - 12 }
+  ].filter(({ room }) => room >= 32).map(({ below, room }) => {
+    const fit = Math.min(height, room);
+    return { top: below ? chipBottom : chipTop - fit, height: fit };
+  });
+  if (!candidates.length) {
+    closeOption();
+    return;
+  }
+  const fullFits = candidates.filter(candidate => candidate.height === height);
+  const fits = fullFits.length ? fullFits : candidates;
+  const otherChips = fits.length > 1 ? [...$('#decisions').querySelectorAll('.opt')]
+    .filter(chip => chip.closest('.dec') !== decision)
+    .map(chip => chip.getBoundingClientRect())
+    .filter(rect => rect.width && rect.height && rect.left < left + width && rect.right > left) : [];
+  const covered = ({ top, height }) => otherChips.filter(rect => rect.top < top + height && rect.bottom > top).length;
+  const best = fits.reduce((first, candidate) => covered(candidate) < covered(first) ? candidate : first);
+  optionPanel.style.maxHeight = `${best.height}px`;
+  optionPanel.style.left = `${left}px`;
+  optionPanel.style.top = `${best.top}px`;
+}
+
+function showOption(button) {
+  if (!button.isConnected || (button.disabled && !answersSent()) || button === optionOrigin || controlKey(button) === clickedOption) return;
+  const { decision: id, part: partId, option: optionId } = button.dataset;
+  const decision = decisionsById.get(id);
+  const part = decision.parts.find(part => part.id === partId);
+  const option = part.options.find(option => option.id === optionId);
+  const tags = (ids(part.rec).includes(optionId) ? chip('blue', 'Recommended') : '') + (part.today === optionId ? chip('', 'Today') : '');
+  const more = repeatedOptionUrls(decision).has(option.link?.url) ? '' : link(option.link, undefined, true);
+  optionPanel.innerHTML = partWaits(decision, part) ? `<p class="option-waiting">${waitingText}</p>`
+    : `${tags ? `<div class="dec-title">${tags}</div>` : ''}<p>${esc(option.desc)}</p>${option.meta ? `<p class="option-meta">${esc(option.meta)}</p>` : ''}${more}`;
+  optionOrigin = button;
+  optionPanel.hidden = false;
+  positionOption();
+}
+
+function scheduleOptionClose() {
+  clearTimeout(optionTimer);
+  optionTimer = setTimeout(() => {
+    if (optionOrigin?.matches(':focus-visible') || optionPanel.contains(document.activeElement) || optionPanel.matches(':hover')) return;
+    closeOption();
+  }, 350);
+}
+
+function anchorMatchesSection(anchor, section) {
+  if (!anchor || !section) return false;
+  return section.id === 'settled' ? anchor.act === 'settled-anchor' : anchor.act === 'section' && anchor.key === section.dataset.section;
+}
+
+function updateSectionAnchor() {
+  if (ui.tab !== 'decisions' || !board) return;
+  const sections = [...document.querySelectorAll('#decisions [data-section], #settled')];
+  const readingLine = Math.max(chromeHeight() + 18, innerHeight * .32);
+  const anchors = [...document.querySelectorAll('.anchors button')];
+  const pinned = pinnedAnchor && anchors.find(anchor => !anchor.disabled && anchor.dataset.act === pinnedAnchor.act && anchor.dataset.key === pinnedAnchor.key);
+  const current = pinned ? null : sections.find(section => section.getBoundingClientRect().bottom > readingLine) ?? sections.at(-1);
+  for (const anchor of anchors) {
+    const active = pinned ? anchor === pinned : anchorMatchesSection(anchor.dataset, current);
+    if (active) anchor.setAttribute('aria-current', 'location');
+    else anchor.removeAttribute('aria-current');
+  }
+}
+
+function releaseSectionAnchor(event) {
+  if (!pinnedAnchor || ui.tab !== 'decisions' || event.target.closest?.('#rail, #option-popover')) return;
+  pinnedAnchor = null;
+  updateSectionAnchor();
+}
+
+function onBoardScroll() {
+  if (scrollFrame || ui.send === 'sent') return;
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = 0;
+    positionOption();
+    placeNodePopover();
+    updateSectionAnchor();
+  });
+}
+
+function handleBoardKey(event) {
+  if (deliveryDialog.open || ui.send === 'sent') return;
+  if (suppressedOptionFocus && event.isTrusted) {
+    const option = suppressedOptionFocus;
+    suppressedOptionFocus = null;
+    if (event.key !== 'Tab' && event.key !== 'Escape' && event.key !== 'Enter' && event.key !== ' '
+      && document.activeElement === option) showOption(option);
+  }
+  if (event.key === 'Tab' && ui.tab === 'pipeline') tabFromNodeDetails(event);
+  if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)
+    || (event.key === ' ' && !event.target.closest?.('button, a'))) releaseSectionAnchor(event);
+  if (event.key === 'Escape') {
+    if (ui.tab === 'pipeline' && $('#pipeline-more-list:not([hidden])')) {
+      setPipelineMore(false, true);
+      event.preventDefault();
+    } else if (optionOrigin) {
+      const origin = optionOrigin;
+      optionDismissed = origin;
+      if (optionPanel.contains(document.activeElement)) origin.focus({ preventScroll: true });
+      closeOption();
+      event.preventDefault();
+    } else if (ui.node !== null) {
+      event.preventDefault();
+      closeNode(true);
+    }
+  }
+}
+
+$('#decisions').addEventListener('pointerover', event => {
+  const option = event.target.closest(optionSelector);
+  if (!option || option.contains(event.relatedTarget) || event.pointerType === 'touch') return;
+  if (!hoverSuspended && !pickPoint) scheduleOptionOpen(option);
+});
+
+function scheduleOptionOpen(option) {
+  optionDismissed = null;
+  clearTimeout(optionTimer);
+  if (option === optionOrigin) return;
+  optionTimer = setTimeout(() => { if (!hoverSuspended) showOption(option); }, optionOrigin ? 350 : 200);
+}
+
+$('#decisions').addEventListener('pointerout', event => {
+  const option = event.target.closest(optionSelector);
+  if (option && !option.contains(event.relatedTarget)) scheduleOptionClose();
+});
+optionPanel.addEventListener('pointerenter', () => clearTimeout(optionTimer));
+optionPanel.addEventListener('pointerleave', scheduleOptionClose);
+document.addEventListener('pointermove', event => {
+  if (!event.isTrusted || event.pointerType === 'touch') return;
+  const moved = !pointerPosition || pointerPosition.x !== event.clientX || pointerPosition.y !== event.clientY;
+  if (!moved) return;
+  pointerPosition = { x: event.clientX, y: event.clientY };
+  if (pickPoint?.x === event.clientX && pickPoint.y === event.clientY) return;
+  suppressedOptionFocus = null;
+  const resume = hoverSuspended || pickPoint;
+  hoverSuspended = false;
+  pickPoint = null;
+  if (!clickedOption && !resume) return;
+  const option = event.target.closest(optionSelector);
+  if (!option || controlKey(option) !== clickedOption) clickedOption = null;
+  if (resume && option && !clickedOption) scheduleOptionOpen(option);
+}, { passive: true });
+document.documentElement.addEventListener('pointerleave', () => {
+  clickedOption = null;
+  pickPoint = null;
+});
+document.addEventListener('focusin', event => {
+  if (pinnedAnchor && ui.tab === 'decisions') {
+    const section = event.target.closest('#decisions [data-section], #settled');
+    if (section && !anchorMatchesSection(pinnedAnchor, section)) releaseSectionAnchor(event);
+  }
+  if (ui.tab === 'pipeline') {
+    if (!event.target.closest('#pipeline-more-list, [data-act="pipeline-more"]')) setPipelineMore(false);
+    if (ui.node !== null && !withinNodeDetails(event.target)) closeNode();
+    if (event.target.closest('#node-details .popover')) {
+      keepDetailsFocusVisible(event.target);
+      return;
+    }
+    if (!restoringNodeFocus && event.target.matches('.node:focus-visible')) {
+      const node = event.target;
+      cancelAnimationFrame(focusPanFrame);
+      focusPanFrame = requestAnimationFrame(() => {
+        focusPanFrame = 0;
+        if (document.activeElement === node) revealFocusedNode(node.dataset.id);
+      });
+      revealFocusedNode(node.dataset.id);
+    }
+  }
+  if (!restoringNodeFocus && !(pickPoint && event.target.dataset.act === 'pick' && !event.target.matches(':focus-visible'))) keepMainFocusVisible(event.target);
+  const option = event.target.closest(optionSelector);
+  if (optionPanel.contains(event.target)) return;
+  clearTimeout(optionTimer);
+  if (option && option !== suppressedOptionFocus && option !== optionDismissed && option.matches(':focus-visible')) showOption(option);
+  else if (option !== optionOrigin) closeOption();
+  if (option !== optionDismissed) optionDismissed = null;
+});
+
+$('#pipeline').addEventListener('focusout', event => {
+  const id = ui.node;
+  if (id === null || event.relatedTarget || !withinNodeDetails(event.target)) return;
+  queueMicrotask(() => {
+    if (id === ui.node && (!document.hasFocus() || !withinNodeDetails(document.activeElement))) closeNode();
+  });
+});
+
+$('#board').addEventListener('click', event => {
+  const button = event.target.closest('button[data-act]');
+  if (ui.tab === 'pipeline' && !event.target.closest('#pipeline-more-list, [data-act="pipeline-more"]')) setPipelineMore(false);
+  if (!button) {
+    closeOption();
+    if (event.target.closest('#canvas')) closeNode();
+    return;
+  }
+  const { act, key } = button.dataset;
+  if (event.detail) pointerPosition = { x: event.clientX, y: event.clientY };
+  switch (act) {
+    case 'pick':
+      if (button.getAttribute('aria-disabled') === 'true') break;
+      if (button.matches(optionSelector)) {
+        if (event.detail) pickPoint = { x: event.clientX, y: event.clientY };
+        clickedOption = controlKey(button);
+        closeOption();
+      }
+      changePick(button, false);
+      if (!event.detail) clickedOption = null;
+      break;
+    case 'recommend': changePick(button, true); break;
+    case 'undo': {
+      if (frozen()) break;
+      const undoFocus = document.activeElement === button ? railUndoOrder(button) : null;
+      beforeReset = null;
+      const decision = decisionsById.get(key);
+      const activeParts = decision.parts.filter(part => !partWaits(decision, part));
+      for (const part of activeParts) {
+        picks[key][part.id] = part.multi && !decision.optional && part.rec === null ? [] : part.rec;
+      }
+      render({ undoFocus });
+      break;
+    }
+    case 'tab': selectTab(key); break;
+    case 'filter': showDecisionsFilter(key); break;
+    case 'view-changes': showDecisionsFilter('yours', true); break;
+    case 'section': {
+      const section = [...$('#decisions').querySelectorAll('[data-section]')].find(el => el.dataset.section === key);
+      if (section) pinnedAnchor = { act, key };
+      updateSectionAnchor();
+      scrollToElement(section);
+      break;
+    }
+    case 'fold': {
+      const fold = ui.folds.get(key);
+      if (fold?.open) fold.open = false;
+      else openFold(key);
+      render();
+      break;
+    }
+    case 'signal': ui.signals.has(key) ? ui.signals.delete(key) : ui.signals.add(key); render(); break;
+    case 'settled': ui.settled = !ui.settled; render(); break;
+    case 'settled-anchor':
+      pinnedAnchor = { act, key };
+      updateSectionAnchor();
+      scrollToElement($('#settled'));
+      break;
+    case 'pan': panPipeline(key); break;
+    case 'pipeline-more':
+      setPipelineMore(button.getAttribute('aria-expanded') !== 'true', true);
+      break;
+    case 'node':
+      if (ui.node === key) closeNode();
+      else {
+        ui.node = key;
+        ui.keyboardNode = !event.detail;
+        if (ui.keyboardNode) revealFocusedNode(key);
+        renderPipeline(false);
+        if (ui.keyboardNode) focusNodeDetails(diagramNode(key));
+      }
+      break;
+    case 'jump': jumpToDecision(key, pipelineJumpPick(button)); break;
+    case 'reset':
+      if (!frozen()) {
+        const prior = picks;
+        picks = beforeReset ?? structuredClone(firstPicks);
+        beforeReset = beforeReset ? null : prior;
+        ui.send = '';
+        render();
+      }
+      break;
+    case 'send': void send(); break;
+  }
+});
+$('#delivery-open').insertAdjacentHTML('afterend', mark);
+let deliveryBackdropPress = false;
+deliveryDialog.addEventListener('pointerdown', event => { deliveryBackdropPress = event.target === deliveryDialog; });
+deliveryDialog.addEventListener('click', event => {
+  const button = event.target.closest('[data-delivery]');
+  if (ui.posting) {
+    deliveryBackdropPress = false;
+    return;
+  }
+  if (button) for (const option of deliveryDialog.querySelectorAll('[data-delivery]')) {
+    option.setAttribute('aria-pressed', String(option === button));
+  }
+  if (event.target === $('#delivery-cancel') || (event.target === deliveryDialog && deliveryBackdropPress)) deliveryDialog.close();
+  deliveryBackdropPress = false;
+});
+deliveryDialog.addEventListener('cancel', event => {
+  if (ui.posting) event.preventDefault();
+});
+deliveryDialog.addEventListener('close', () => {
+  if (deliveryDialog.returnValue !== 'confirm') $('#send')?.focus({ preventScroll: true });
+});
+deliveryDialog.querySelector('form').addEventListener('submit', event => {
+  event.preventDefault();
+  const mode = deliveryDialog.querySelector('[data-delivery][aria-pressed="true"]').dataset.delivery;
+  const open = $('#delivery-open').checked;
+  void send({ mode, open });
+});
+addEventListener('keydown', handleBoardKey);
+addEventListener('wheel', releaseSectionAnchor, { passive: true });
+addEventListener('touchmove', releaseSectionAnchor, { passive: true });
+$('#canvas').addEventListener('scroll', ({ currentTarget: canvas }) => {
+  if (ui.tab !== 'pipeline') return;
+  const offset = canvas.scrollLeft;
+  if (!focusPanFrame && offset !== Math.min(appliedPan, maxPipelinePan(canvas))) requestedPan = offset;
+  appliedPan = offset;
+  updatePanHints();
+  placeNodePopover();
+}, { passive: true });
+$('#node-details').addEventListener('scroll', event => {
+  if (event.target.matches('.popover ul')) updatePopoverOverflow(event.target);
+}, true);
+$('#rail-body').addEventListener('scroll', event => {
+  if (event.target.matches('.summary-list')) updateSummaryFade(event.target);
+}, true);
+addEventListener('scroll', onBoardScroll, { passive: true });
+addEventListener('resize', () => {
+  if (!board || ui.send === 'sent') return;
+  fitRail();
+  sizeSignalColumns();
+  sizeRowHeadings();
+  sizeCardRates();
+  measureToolbar();
+  renderPipeline(false);
+  positionOption();
+  updateSectionAnchor();
+});
+reducedMotion.addEventListener('change', () => {
+  if (reducedMotion.matches) document.getAnimations().forEach(animation => animation.finish());
+});
+document.fonts.addEventListener('loadingdone', () => {
+  if (!board || ui.send === 'sent') return;
+  fitMetricCaveats();
+  fitSummaryValues();
+  sizeSignalColumns();
+  sizeRowHeadings();
+  sizeCardRates();
+  measureToolbar();
+  renderPipeline(false);
+});
+addEventListener('hashchange', () => { if (board && ui.send !== 'sent') selectTab(location.hash === '#pipeline' ? 'pipeline' : 'decisions'); });
+getData().then(load, () => { $('#not-running').hidden = false; });
+</script>
+</body>
+</html>

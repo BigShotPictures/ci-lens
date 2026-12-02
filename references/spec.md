@@ -1,26 +1,46 @@
 # Writing the CI spec
 
-Write `docs/ci-lens-spec.md` next to `docs/ci-lens.html`. The page shows why. The spec says exactly what to build and how to prove it works. A human or an agent with no access to this conversation must be able to implement it without asking a question.
+Write `docs/ci-lens-spec.md` next to `docs/ci-lens.html`. The page shows why. The spec states the outcome: what is true when the CI is built, and what an observer reads to see it. A person or an agent with no access to this conversation builds the CI from it without asking a question.
+
+The spec is not a runbook and not a guide. It never says how to build. The implementer has the repo, and chooses the files, the commands, and the order of work.
 
 ## Rules
 
+- **Outcomes, not steps.** Every line states a fact about the finished CI: "`gates` is the only required check on `dev` and `main`", not "add a `gates` job, then call the rulesets API". Write no workflow YAML, no scripts, no config file contents, no request bodies, no command flags, no list of files to change, and no ordered procedure.
+- **Each outcome has its proof.** Say what an observer reads to see that the outcome holds: a check run, a field of an API response, a log line, a refused merge. A read-only command is a good proof. A command that changes something is a step: leave it out.
+- **Exact where the value is the outcome.** Names (jobs, checks, gate targets), runner labels, tool versions that the grill settled, targets, floors, and counts are exact. An implementation detail is not an outcome: leave it open.
+- **Constraints, not instructions.** When the way to build carries a risk, state the condition that holds at all times, not the order of work: "no protected branch ever requires a check that has not reported green", not "apply the ruleset after the first green run".
 - **Settled decisions only.** Every line comes from the facts ledger, a `ci-design.md` rule, or a grill answer. No "TBD", no options, no "consider".
-- **Exact.** Give the full command for every gate, the runner label for every job, the cache key for every cache, the pinned version or digest for every tool, and the exact `gh api` call for every host setting. Write `<digest>` or `<sha>` only for a value that the implementer must read at build time, and say how to read it.
-- **Same names as the page.** Job names, gate names, and estimated times match `docs/ci-lens.html`. If you change one file, change the other.
-- **Plain words.** Short sentences. Tables for lists of gates, jobs, and tests.
+- **Same names as the page.** Job names, gate names, times, and runner minutes match `docs/ci-lens.html`. If you change one file, change the other.
+- **Plain words.** Short sentences. Tables for lists of gates, jobs, and outcomes.
+
+Test each section with two questions. Can two implementers build it in two different ways and both pass? If not, the spec says too much: remove the how. Can one of them build something the user did not agree to and still pass? If so, the spec says too little: add the outcome that stops it.
 
 ## Outline
 
 Use these sections, in this order. Leave a section out only when it has nothing, and say so in one line.
 
-1. **Header.** Repo, base branch and SHA, date, and a link to `docs/ci-lens.html`. One line: "Every decision below is settled. If a fact turns out wrong while implementing, stop and re-run CI Lens."
+1. **Header.** Repo, base branch and SHA, date, and a link to `docs/ci-lens.html`. Two lines: "This spec states outcomes. How to reach them is the implementer's choice." and "Every decision below is settled. If a fact here is wrong, stop and re-run CI Lens."
 2. **Goal.** What green `gates` means for this repo, in one or two sentences, from the Ship target answer.
-3. **Settled decisions.** A table: id (`D1`, `D2`, …), decision, answer. One row per grill answer. Then one line that lists the `ci-design.md` rules the proposal applies without asking.
-4. **Gate commands.** A table: target, exact command, what makes it fail. Name the task runner and the file (for example the root `Makefile`). Mark the checks that run in CI only (live advisory feeds) and the aggregate `gate` target.
-5. **Workflow changes.** Per workflow file, a table: job, change (new, changed, removed, unchanged), runner, and steps in order. Then the workflow-wide settings: triggers, concurrency, permissions, timeouts, checkout settings, action pinning. For a removed job, say where its work goes. Put any non-trivial step as a diff, or point to the panel in `docs/ci-lens.html` that has it.
-6. **Tool setup.** Per new tool: version, where it is pinned (lockfile, image digest, checksum), its strict config, and the Adoption answer (fix all findings, baseline file and its path, or changed paths first), with the finding count from the research.
-7. **Host settings.** The exact `gh api` calls in the order to run them: rulesets, environments and their branch policies, default branch, merge methods. Put full request bodies in the appendix. Say that they apply only at the rollout step that follows the first green `gates` run.
-8. **Rollout.** Numbered steps: the PRs that land the change, reading the exact check name from the first green run, applying the host settings, and updating any docs that describe the old flow.
-9. **Acceptance.** A table: gate, the violation to plant, the expected result. One row for every gate and for the ruleset (a merge with `gates` red is blocked). Then the other done checks: the local `gate` passes on a clean checkout, `actionlint` and `zizmor` are clean, the first green PR meets the time budget, and `docs/ci-lens.html` gets the measured times.
-10. **Out of scope.** Each signal or option the user chose not to add, with the user's reason from the grill, so the implementer does not add it.
-11. **Appendix.** Full request bodies (ruleset JSON), long diffs, and config files.
+3. **Settled decisions.** A table: id (`D1`, `D2`, …), decision, answer. One row per grill answer. Then one line that lists the `ci-design.md` rules the proposal applies without asking, and one row for each decision that a ledger fact settled, marked "not asked".
+4. **Gates.** A table: gate (the name of its target), the defect it catches, the tool and version when the grill chose one, what makes it fail, where it runs (every pull request, pull requests into a named branch, a schedule, or locally only), and its adoption state: zero findings, a baseline with its finding count, or "not measured" for a tool the repo does not have yet. State once what holds for all of them: each gate is one target of the repo's task runner (name the runner) that exits non-zero on failure, CI and the local aggregate `gate` target call the same targets, and which gates stay out of the local aggregate: the ones that read a live feed, and the ones that the grill moved off the normal pull request run.
+5. **Pipeline.** A table of jobs: name, change (new, changed, removed, unchanged), the gates it holds, runner label, when it runs, and timeout. For a removed job, say where its signal goes. Then the properties that hold for every workflow, each as one fact: what starts the gate workflow and that nothing can skip it, `gates` is the one required check and is red unless every job matched its plan, what the token may do, what is pinned, superseded runs are cancelled, and nothing is uploaded to GitHub artifact storage. Then what is true before each deploy starts.
+6. **Time and cost.** The same numbers as the strip in `docs/ci-lens.html`: the critical path and the runner minutes for one pull request run, measured for today and estimated for the proposal, with the split per runner label and the jobs that are not measured. If the user gave a time target, state it as a number for one pull request run. Write the outcome as one line: "a normal green pull request run meets the time target". If the user gave no target, give the estimated critical path as the outcome. Mark it as an estimate, not a limit. Give the estimated runner minutes for one run and the estimated cost per month at the measured runs per month, with the rate and its source.
+7. **Host state.** The end state of each protected branch and each environment, as facts: a pull request is required, the required check by its name and its source app, the bypass actors, force push and deletion, the merge methods, the merge queue, and the branches each environment accepts. Write no API call and no request body.
+8. **Needs and constraints.** What the work needs and the implementer cannot make: the access (for example admin on the repo), the secrets by name only, and the accounts. Then the conditions that hold during the work and after it:
+    - No protected branch requires a check that has not reported green.
+    - No gate is weakened, no baseline grows, and no finding is suppressed to get a green run.
+    - Nothing made to prove a gate reaches a protected branch.
+    - No doc describes the old flow. List the docs that describe it today, with `file:line`.
+9. **Acceptance.** A table: the outcome, the defect that shows it (in words, for example "an unused export in a new file"), and the proof (the job that goes red and what its reason names). One row for every gate, kept gates too. One row for `gates`: a failed or cancelled job makes it red. One row for the ruleset: a pull request with `gates` red cannot merge. One row for each deploy rule. The implementer chooses how to show each defect. A gate that runs only on a schedule can also start on demand, so that its row can be shown.
+10. **Finished when.** A list of conditions, each with its proof:
+    - The local `gate` target passes on a clean checkout.
+    - `actionlint` and `zizmor` report nothing on the workflows. Name each runner label that GitHub does not host: `actionlint` accepts it.
+    - Every Acceptance row has its evidence: the run ID, written in the row.
+    - The host state is as section 7 says, read from the API.
+    - A normal pull request is green, and within the time target when the user gave one. A results table holds the run ID, the measured critical path, and the measured runner minutes per label.
+    - `docs/ci-lens.html` shows the measured values. Copy the field list from "After the build" in `template.md` into the spec: the implementer cannot read the files of this skill.
+    - Nothing made for proof remains: no branch, no pull request, no file.
+
+    End the section with this line: "Finished when every line above holds and every proof is recorded. If a line cannot hold, stop and report. Never weaken a gate to make it pass."
+11. **Out of scope.** Each signal or option the user chose not to add, with the user's reason from the grill, so the implementer does not add it.

@@ -126,9 +126,17 @@ def validate(board):
     node_ids = check_pipeline(problems, board.get("pipeline"))
     options_by_part = check_decisions(problems, board.get("decisions"), section_ids, node_ids)
     check_opens(problems, board.get("opens"), options_by_part)
-    for name, item in problems.entries("", "settled", board.get("settled"), "settled"):
+    settled = problems.entries("", "settled", board.get("settled"), "settled")
+    for name, item in settled:
+        problems.require(name, item, ("id", "title", "fact"))
         problems.at_most(name, item, "title", 48)
         problems.at_most(name, item, "fact", 110)
+        problems.at_most(name, item, "today", 80)
+        if "kept" in item and not isinstance(item["kept"], bool):
+            problems.add(name, "kept is not true or false")
+        if item.get("kept") is True and is_empty(item.get("today")):
+            problems.add(name, "kept is true, but today is missing: say what stays as it is today")
+    problems.unique("", settled, "settled")
     return problems.lines
 
 
@@ -191,6 +199,8 @@ def check_decisions(problems, decisions, section_ids, node_ids):
             part_id = part.get("id")
             if isinstance(part_id, str):
                 part_options.setdefault(part_id, option_ids)
+        if view == "signal" and parts and "runs" not in part_options:
+            problems.add(name, "a signal row has no runs part: runs holds the option that keeps the row as it is today")
         problems.unique(name, parts, "part")
         decision_id = decision.get("id")
         if isinstance(decision_id, str):
@@ -240,7 +250,9 @@ def check_part(problems, location, part, view, node_ids):
     else:
         problems.add(location, "rec is missing: write rec: null for no safe default")
     if "today" in part:
-        check_choice(problems, location, "today", part["today"], option_ids, False)
+        check_choice(problems, location, "today", part["today"], option_ids, multi)
+    elif not (view == "signal" and part_id in ("tool", "starts")):
+        problems.add(location, "today is missing: name the option that keeps today's setup, or add one that changes nothing")
     if "picked" in part:
         check_choice(problems, location, "picked", part["picked"], option_ids, multi)
     return option_ids
@@ -252,8 +264,8 @@ def check_choice(problems, location, key, value, option_ids, multi):
     if multi and not isinstance(value, list):
         problems.add(location, f"{key} {quote(value)} is not a list on a multi part")
         return
-    if multi and key == "rec" and not value:
-        problems.add(location, 'rec is an empty list: give an option such as "no one" for the empty choice, or write rec: null')
+    if multi and key in ("rec", "today") and not value:
+        problems.add(location, f'{key} is an empty list: give an option such as "no one" for the empty choice' + (", or write rec: null" if key == "rec" else ""))
         return
     for choice in value if multi else [value]:
         if not known(choice, option_ids):

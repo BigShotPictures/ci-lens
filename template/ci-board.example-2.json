@@ -33,6 +33,7 @@
         {
           "id": "pick",
           "rec": "env",
+          "today": "env",
           "picked": "env",
           "options": [
             {"id":"env","label":"environment branches","desc":"Merges into dev ship to staging; a pull request from dev to main promotes them to production.","link":{"label":"Learn more","url":"https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment"},"effect":{"nodes":{"merge":{"does":"dev → staging, main → prod"}}}},
@@ -97,10 +98,12 @@
         {
           "id": "pick",
           "rec": "uv-pip-audit",
+          "today": "keep",
           "picked": "uv-pip-audit",
           "options": [
             {"id":"uv-pip-audit","label":"uv + pip-audit","desc":"Uses uv to check both lockfiles and pip-audit to scan their resolved packages.","link":{"label":"pip-audit docs","url":"https://github.com/pypa/pip-audit"},"effect":{"nodes":{"deps":{"does":"uv lock checks · pip-audit ×2"}}}},
-            {"id":"uv-osv","label":"uv + OSV-Scanner","desc":"Keeps uv for lockfile checks and compares resolved packages with the OSV database.","link":{"label":"OSV-Scanner docs","url":"https://google.github.io/osv-scanner/"},"effect":{"nodes":{"deps":{"does":"uv lock checks · OSV-Scanner ×2"}}}}
+            {"id":"uv-osv","label":"uv + OSV-Scanner","desc":"Keeps uv for lockfile checks and compares resolved packages with the OSV database.","link":{"label":"OSV-Scanner docs","url":"https://google.github.io/osv-scanner/"},"effect":{"nodes":{"deps":{"does":"uv lock checks · OSV-Scanner ×2"}}}},
+            {"id":"keep","label":"as today","desc":"Keeps today's checks: pip-audit still skips the root Python lockfile.","effect":{"nodes":{"deps":{"does":"uv lock check · pip-audit ×1"}}}}
           ]
         }
       ]
@@ -234,11 +237,13 @@
           "id": "pick",
           "multi": true,
           "rec": null,
+          "today": ["keep"],
           "options": [
             {"id":"none","label":"no one","alone":true,"desc":"Require pull requests from everyone, including admins and bots."},
             {"id":"renovate","label":"renovate[bot]","desc":"Allow Renovate to push lockfile fixes directly to dev."},
             {"id":"actions","label":"github-actions[bot]","desc":"Allow the nightly catalog sync to push directly to dev."},
-            {"id":"admins","label":"repository admins","desc":"Allow admins to merge without passing checks in an emergency."}
+            {"id":"admins","label":"repository admins","desc":"Allow admins to merge without passing checks in an emergency."},
+            {"id":"keep","label":"as today","alone":true,"desc":"Adds no bypass rule: everyone with write access can still push to dev."}
           ]
         }
       ]
@@ -280,6 +285,7 @@
       "parts": [{
         "id": "pick",
         "rec": "golden-ox",
+        "today": "built-in",
         "options": [
           {"id":"golden-ox","label":"Golden Ox","desc":"Our strict rules check React, Next.js, tests and Turborepo layout.","link":{"label":"BigShotPictures · GitHub","url":"https://github.com/BigShotPictures/golden-ox"}},
           {"id":"cloudflare","label":"Cloudflare oxlint-config","desc":"Checks type safety, promise handling and type-only imports.","link":{"label":"Cloudflare · GitHub","url":"https://github.com/cloudflare/oxlint-config"}},
@@ -305,11 +311,12 @@
         {
           "id": "runs",
           "rec": "pr",
-          "today": "pr",
+          "today": "keep",
           "options": [
             {"id":"pr","label":"PR","desc":"Runs on every pull request and blocks the merge when it fails."},
             {"id":"main","label":"main","desc":"Reports failures after the change merges."},
-            {"id":"nightly","label":"nightly","desc":"Reports lint failures the next morning."}
+            {"id":"nightly","label":"nightly","desc":"Reports lint failures the next morning."},
+            {"id":"keep","label":"as today","desc":"Keeps lint as it runs today: warnings never fail the run."}
           ]
         }
       ]
@@ -380,10 +387,11 @@
         {
           "id": "runs",
           "rec": "pr",
-          "today": "pr",
+          "today": "keep",
           "options": [
             {"id":"pr","label":"PR","desc":"Runs on every pull request and blocks the merge when it fails."},
-            {"id":"main","label":"main","desc":"Reports failures after the change merges."}
+            {"id":"main","label":"main","desc":"Reports failures after the change merges."},
+            {"id":"keep","label":"as today","desc":"Keeps actionlint as it runs today, installed with curl | bash and with its 3 findings."}
           ]
         },
         {
@@ -412,9 +420,11 @@
         {
           "id": "runs",
           "rec": "pr",
+          "today": "skip",
           "options": [
             {"id":"pr","label":"PR","desc":"Scans every pull request and blocks the merge on a new secret."},
-            {"id":"nightly","label":"nightly","desc":"Flags secrets overnight, after they reach main."}
+            {"id":"nightly","label":"nightly","desc":"Flags secrets overnight, after they reach main."},
+            {"id":"skip","label":"skip","desc":"Adds no secret scan: a committed key reaches main unnoticed."}
           ]
         },
         {
@@ -452,9 +462,11 @@
         {
           "id": "runs",
           "rec": "pr",
+          "today": "skip",
           "options": [
             {"id":"pr","label":"PR","desc":"Scans every pull request and blocks the merge on a new finding.","effect":{"nodes":{"sast":{"lane":"pr","does":"source scan · every PR"}}}},
-            {"id":"nightly","label":"nightly","desc":"Files issues from the overnight scan instead of blocking merges.","note":"Unsafe code can ship before the scan flags it.","effect":{"nodes":{"sast":{"lane":"other","does":"source scan · nightly"}}}}
+            {"id":"nightly","label":"nightly","desc":"Files issues from the overnight scan instead of blocking merges.","note":"Unsafe code can ship before the scan flags it.","effect":{"nodes":{"sast":{"lane":"other","does":"source scan · nightly"}}}},
+            {"id":"skip","label":"skip","desc":"Adds no source scanner: unsafe code is caught only in review.","effect":{"nodes":{"sast":{"lane":"off"}}}}
           ]
         },
         {
@@ -507,10 +519,11 @@
         {
           "id": "runs",
           "rec": "pr",
-          "today": "pr",
+          "today": "keep",
           "options": [
             {"id":"pr","label":"PR","desc":"Runs on every pull request and blocks the merge when it fails."},
-            {"id":"main","label":"main","desc":"Reports failures after the change merges."}
+            {"id":"main","label":"main","desc":"Reports failures after the change merges."},
+            {"id":"keep","label":"as today","desc":"Keeps the grep guard as it runs today, with no database."}
           ]
         },
         {
@@ -565,9 +578,11 @@
         {
           "id": "runs",
           "rec": "nightly",
+          "today": "skip",
           "options": [
             {"id":"pr","label":"PR","desc":"Runs on every pull request and blocks the merge when a page gets slower.","note":"With Lighthouse, this adds about 3 runner minutes to every pull request.","effect":{"nodes":{"perf":{"lane":"pr","does":"page speed budget · every PR"}}}},
-            {"id":"nightly","label":"nightly","desc":"Files an issue if the overnight run finds a slower page.","effect":{"nodes":{"perf":{"lane":"other","does":"page speed budget · nightly"}}}}
+            {"id":"nightly","label":"nightly","desc":"Files an issue if the overnight run finds a slower page.","effect":{"nodes":{"perf":{"lane":"other","does":"page speed budget · nightly"}}}},
+            {"id":"skip","label":"skip","desc":"Adds no page speed check: a slower page ships unnoticed.","effect":{"nodes":{"perf":{"lane":"off"}}}}
           ]
         },
         {
@@ -644,6 +659,7 @@
         {
           "id": "pick",
           "rec": "four",
+          "today": "two",
           "options": [
             {"id":"four","label":"4-core","desc":"Doubles the cores and per-minute cost without assuming a speedup.","effect":{"nodes":{"webtest":{"perMinute":2}}}},
             {"id":"two","label":"2-core","desc":"Halves the per-minute cost without assuming a timing change.","effect":{"nodes":{"webtest":{"perMinute":1}}}}
@@ -666,6 +682,7 @@
         {
           "id": "pick",
           "rec": "fast",
+          "today": "fast",
           "options": [
             {"id":"fast","label":"as fast as possible","desc":"Reports the timing without setting a target."},
             {"id":"t2","label":"2 min","desc":"Checks the proposal against 2 minutes without blocking merges."},
@@ -729,11 +746,11 @@
     {"title":"Manual deploy operators","hangs":"A manual deploy needs someone allowed to start it.","when":{"decision":"deploy-trigger","part":"pick","option":"manual"}}
   ],
   "settled": [
-    {"title":"gates is the only required check","fact":"ci-design.md rule: one required check per ruleset. ci.yml:141-160 already builds it."},
-    {"title":"Merge commit only into main","fact":"ci-design.md rule: environment branches promote with a merge commit, or dev and main drift apart."},
-    {"title":"Actions pinned by commit SHA","fact":"ci-design.md rule: a third-party action pins a full SHA. 4 of 11 uses: lines pin a tag today."},
-    {"title":"No merge queue","fact":"GET /orgs/acme: private repo on the Team plan. Merge queue needs Enterprise Cloud."},
-    {"title":"Read-only token by default","fact":"ci.yml:12 sets permissions: contents: read. The ci-design.md rule keeps it."}
+    {"id":"required-check","title":"gates is the only required check","fact":"ci-design.md rule: one required check per ruleset. ci.yml:141-160 already builds it.","today":"No check is required to merge into dev or main."},
+    {"id":"promote-merge","title":"Merge commit only into main","fact":"ci-design.md rule: environment branches promote with a merge commit, or dev and main drift apart.","today":"Any merge method can bring dev into main."},
+    {"id":"pin-actions","title":"Actions pinned by commit SHA","fact":"ci-design.md rule: a third-party action pins a full SHA. 4 of 11 uses: lines pin a tag today.","today":"4 of 11 uses: lines keep their version tag."},
+    {"id":"merge-queue","title":"No merge queue","fact":"GET /orgs/acme: private repo on the Team plan. Merge queue needs Enterprise Cloud."},
+    {"id":"token","title":"Read-only token by default","fact":"ci.yml:12 sets permissions: contents: read. The ci-design.md rule keeps it."}
   ],
   "pipeline": {
     "columns": [

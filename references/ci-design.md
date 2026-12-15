@@ -1,6 +1,6 @@
 # CI design rules
 
-The rules every proposed CI follows. The grill settles the choices that differ per repo (scope, tiers, added tools, and adoption). These rules hold for every repo, so the grill does not ask about them. The proposal states them.
+The rules every proposed CI follows. The grill settles the choices that differ per repo (scope, tiers, added tools, and adoption). These rules hold for every repo, so the grill does not ask about them. The proposal states them. The user can still keep the part of the CI that a rule would change as it is today, from the board's settled list: that rule then does not apply to this proposal.
 
 ## One atomic command per gate
 

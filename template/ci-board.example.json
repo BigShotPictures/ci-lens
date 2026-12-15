@@ -26,6 +26,7 @@
         {
           "id": "pick",
           "rec": "env",
+          "today": "env",
           "options": [
             {"id":"env","label":"environment branches","desc":"Merges into dev ship to staging; a pull request from dev to main promotes them to production.","link":{"label":"Learn more","url":"https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment"},"effect":{"nodes":{"merge":{"does":"dev → staging, main → prod"}}}},
             {"id":"trunk","label":"trunk-based","desc":"Short branches merge into main and deploy to production without a staging branch.","link":{"label":"Learn more","url":"https://trunkbaseddevelopment.com/"},"note":"dev and its staging deploy go away. 6 of the last 15 pull requests went to dev.","effect":{"nodes":{"merge":{"does":"main → production"}}}},
@@ -87,9 +88,11 @@
         {
           "id": "pick",
           "rec": "uv-pip-audit",
+          "today": "keep",
           "options": [
             {"id":"uv-pip-audit","label":"uv + pip-audit","desc":"Uses uv to check both lockfiles and pip-audit to scan their resolved packages.","link":{"label":"pip-audit docs","url":"https://github.com/pypa/pip-audit"},"effect":{"nodes":{"deps":{"does":"uv lock checks · pip-audit ×2"}}}},
-            {"id":"uv-osv","label":"uv + OSV-Scanner","desc":"Keeps uv for lockfile checks and compares resolved packages with the OSV database.","link":{"label":"OSV-Scanner docs","url":"https://google.github.io/osv-scanner/"},"effect":{"nodes":{"deps":{"does":"uv lock checks · OSV-Scanner ×2"}}}}
+            {"id":"uv-osv","label":"uv + OSV-Scanner","desc":"Keeps uv for lockfile checks and compares resolved packages with the OSV database.","link":{"label":"OSV-Scanner docs","url":"https://google.github.io/osv-scanner/"},"effect":{"nodes":{"deps":{"does":"uv lock checks · OSV-Scanner ×2"}}}},
+            {"id":"keep","label":"as today","desc":"Keeps today's checks: pip-audit still skips the root Python lockfile.","effect":{"nodes":{"deps":{"does":"uv lock check · pip-audit ×1"}}}}
           ]
         }
       ]
@@ -166,11 +169,11 @@
     {"title":"Nightly E2E failure policy","hangs":"End-to-end tests run nightly instead of on PRs.","when":{"decision":"e2e-tier","part":"pick","option":"nightly"}}
   ],
   "settled": [
-    { "title": "gates is the only required check", "fact": "ci-design.md rule: one required check per ruleset. ci.yml:141-160 already builds it." },
-    { "title": "Merge commit only into main", "fact": "ci-design.md rule: environment branches promote with a merge commit, or dev and main drift apart." },
-    { "title": "Actions pinned by commit SHA", "fact": "ci-design.md rule: a third-party action pins a full SHA. 4 of 11 uses: lines pin a tag today." },
-    { "title": "No merge queue", "fact": "GET /orgs/acme: private repo on the Team plan. Merge queue needs Enterprise Cloud." },
-    { "title": "Read-only token by default", "fact": "ci.yml:12 sets permissions: contents: read. The ci-design.md rule keeps it." }
+    { "id": "required-check", "title": "gates is the only required check", "fact": "ci-design.md rule: one required check per ruleset. ci.yml:141-160 already builds it.", "today": "No check is required to merge into dev or main." },
+    { "id": "promote-merge", "title": "Merge commit only into main", "fact": "ci-design.md rule: environment branches promote with a merge commit, or dev and main drift apart.", "today": "Any merge method can bring dev into main." },
+    { "id": "pin-actions", "title": "Actions pinned by commit SHA", "fact": "ci-design.md rule: a third-party action pins a full SHA. 4 of 11 uses: lines pin a tag today.", "today": "4 of 11 uses: lines keep their version tag." },
+    { "id": "merge-queue", "title": "No merge queue", "fact": "GET /orgs/acme: private repo on the Team plan. Merge queue needs Enterprise Cloud." },
+    { "id": "token", "title": "Read-only token by default", "fact": "ci.yml:12 sets permissions: contents: read. The ci-design.md rule keeps it." }
   ],
   "pipeline": {
     "columns": [

@@ -362,8 +362,10 @@
   #settled .disclosure:hover { color: var(--accent); }
   .settled-list { padding: 0 20px 18px; display: grid; gap: 8px; }
   .settled-list div { padding-top: 8px; border-top: 1px solid var(--line); }
-  .settled-list dt { font-weight: 700; }
+  .settled-list dt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 700; }
   .settled-list dd { color: var(--muted); font: 12px/18px var(--mono); }
+  .settled-list dd.settled-today { color: var(--yours); }
+  .settled-keep { margin-inline-start: auto; color: var(--muted); font-size: 12px; font-weight: 600; }
   .empty { color: var(--muted); }
   #decisions .empty { scroll-margin-top: calc(var(--bar-height) + var(--filter-height, 0px) + 14px); }
   #pipeline-body { position: relative; }
@@ -667,7 +669,7 @@ function decisionLinks(decision, repeated = repeatedOptionUrls(decision)) {
 }
 const signalParts = [['tool', 'Tool'], ['runs', 'Runs on'], ['starts', 'Starts with']];
 const ui = { tab: location.hash === '#pipeline' ? 'pipeline' : 'decisions', filter: 'all', folds: new Map(), signals: new Set(), settled: false, node: null, keyboardNode: false, send: '', posting: false };
-let board, picks, firstPicks, decisionsById, model;
+let board, picks, firstPicks, keptSettled, firstKept, decisionsById, model;
 const deliveryDialog = $('#delivery');
 const deliveryDestinations = { ignored: 'ignored files', local: 'local files', pr: 'pull request' };
 let descriptions = 0;
@@ -708,11 +710,12 @@ const decisionWaits = decision => (decision.needs ?? []).some(id => {
   return parent.parts.some(part => changedSinceLoad(parent, part));
 });
 const partWaits = (decision, part) => decisionWaits(decision) || startsWaiting(decision, part);
-const partChanged = (decision, part) => !partWaits(decision, part) && pickDiffers(decision, part);
-const unansweredParts = decision => decision.optional ? [] : decision.parts.filter(part => !startsWaiting(decision, part) && !ids(valueOf(decision, part)).length);
+const partIdle = (decision, part) => partWaits(decision, part) || partKept(decision, part);
+const partChanged = (decision, part) => !partIdle(decision, part) && pickDiffers(decision, part);
+const unansweredParts = decision => decision.optional ? [] : decision.parts.filter(part => !startsWaiting(decision, part) && !partKept(decision, part) && !ids(valueOf(decision, part)).length);
 const changed = decision => decision.parts.some(part => partChanged(decision, part));
 const isNew = decision => board.meta.round > 1 && decision.round === board.meta.round;
-const selectedOptions = (decision, part) => partWaits(decision, part) ? [] : part.options.filter(option => hasPick(decision, part, option));
+const selectedOptions = (decision, part) => partIdle(decision, part) ? [] : part.options.filter(option => hasPick(decision, part, option));
 const answerLabel = decision => decisionWaits(decision) ? waitingText
   : decision.parts.flatMap(part => selectedOptions(decision, part).map(option => option.label)).join(' · ') || 'No pick';
 const decisionName = decision => decision.short ?? decision.title;
@@ -737,6 +740,8 @@ function load(data) {
     return [part.id, part.multi && (first != null || !decision.optional) ? ids(first) : first];
   }))]));
   picks = structuredClone(firstPicks);
+  firstKept = new Set(data.settled.filter(entry => entry.kept === true).map(entry => entry.id));
+  keptSettled = new Set(firstKept);
   recommendedUntimed = untimedPrJobs(applyEffects(true).nodes);
   ui.filter = data.meta.round > 1 ? 'new' : 'all';
   ui.folds.clear();
@@ -777,9 +782,10 @@ function applyEffects(recommended = false) {
     for (const id of linkedNodes) associate(id, decision);
     for (const part of decision.parts) {
       const waiting = !recommended && partWaits(decision, part);
+      const kept = !recommended && !waiting && partKept(decision, part);
       for (const option of part.options) {
         if (!option.effect) continue;
-        const picked = recommended || waiting ? ids(part.rec).includes(option.id) : hasPick(decision, part, option);
+        const picked = recommended || waiting ? ids(part.rec).includes(option.id) : kept ? ids(part.today).includes(option.id) : hasPick(decision, part, option);
         if (picked && option.effect.unmeasured === true) timingUnmeasured = true;
         if (picked && Object.hasOwn(option.effect, 'edges')) pickedEdges = option.effect.edges;
         if (Object.hasOwn(option.effect, 'rate')) {
@@ -788,12 +794,12 @@ function applyEffects(recommended = false) {
         }
         for (const [id, seconds] of Object.entries(option.effect.add ?? {})) {
           associate(id, decision);
-          if (!waiting) affectedNodes.add(id);
+          if (!waiting && !kept) affectedNodes.add(id);
           if (picked) addedSeconds.set(id, (addedSeconds.get(id) ?? 0) + seconds);
         }
         for (const [id, effect] of Object.entries(option.effect.nodes ?? {})) {
           associate(id, decision);
-          if (!waiting) affectedNodes.add(id);
+          if (!waiting && !kept) affectedNodes.add(id);
           if (!picked) continue;
           const node = nodes.get(id);
           if (Object.hasOwn(effect, 'lane')) {
@@ -888,12 +894,13 @@ function boardModel() {
     if (!when) return true;
     const decision = decisionsById.get(when.decision);
     const part = decision.parts.find(candidate => candidate.id === when.part);
-    if (partWaits(decision, part)) return false;
+    if (partIdle(decision, part)) return false;
     const picked = ids(valueOf(decision, part));
     return when.option != null ? picked.some(id => ids(when.option).includes(id)) : pickDiffers(decision, part);
   });
+  const settledChanges = board.settled.filter(entry => keptSettled.has(entry.id) !== firstKept.has(entry.id));
   const pipeline = applyEffects();
-  return { states, tally, groups, changedDecisions, opens, waiting, dependentCounts, nextTopics: opens.length + waiting.length, pipeline, estimate: estimatePipeline(pipeline) };
+  return { states, tally, groups, changedDecisions, opens, waiting, settledChanges, dependentCounts, nextTopics: opens.length + waiting.length + settledChanges.length, pipeline, estimate: estimatePipeline(pipeline) };
 }
 
 const stateOf = decision => model.states.get(decision.id);
@@ -906,21 +913,21 @@ const statusChips = decision => [
   ui.filter !== 'new' && isNew(decision) ? chip('round-tag', 'New this round') : ''
 ].join('');
 const changeText = decision => changed(decision) ? '<span class="visually-hidden"> Your change</span>' : '';
-const title = (decision, extra = decisionLinks(decision)) => `<div class="dec-title"><h3>${esc(decision.title)}</h3>${optionalChip(decision)}${decision.parts.some(part => !startsWaiting(decision, part) && pickDiffers(decision, part)) ? chip('yours', 'Your change') : ''}${statusChips(decision)}${extra}</div>`;
+const title = (decision, extra = decisionLinks(decision)) => `<div class="dec-title"><h3>${esc(decision.title)}</h3>${optionalChip(decision)}${decision.parts.some(part => !startsWaiting(decision, part) && !partKept(decision, part) && pickDiffers(decision, part)) ? chip('yours', 'Your change') : ''}${statusChips(decision)}${extra}</div>`;
 const fact = (decision, labelled) => `<p class="fact">${labelled ? '<b>Fact</b>' : ''}${esc(decision.fact)}</p>`;
 const needLine = decision => {
   const missing = unansweredParts(decision);
   if (!missing.length) return '';
   return `<p class="need-line">No safe default. ${missing.some(part => part.multi) ? 'Pick at least one.' : 'Pick one.'}</p>`;
 };
-const optionButton = (decision, part, option, body, extra = '', pressed = hasPick(decision, part, option)) => `<button type="button" class="opt" data-act="pick" data-decision="${esc(decision.id)}" data-part="${esc(part.id)}" data-option="${esc(option.id)}" aria-pressed="${pressed}"${partWaits(decision, part) ? ' aria-disabled="true"' : ''}${frozen() ? ' disabled' : ''}${extra}>${body}</button>`;
+const optionButton = (decision, part, option, body, extra = '', pressed = hasPick(decision, part, option)) => `<button type="button" class="opt" data-act="pick" data-decision="${esc(decision.id)}" data-part="${esc(part.id)}" data-option="${esc(option.id)}" aria-pressed="${pressed}"${partIdle(decision, part) ? ' aria-disabled="true"' : ''}${frozen() ? ' disabled' : ''}${extra}>${body}</button>`;
 const mark = `<span class="mark" aria-hidden="true">${check}</span>`;
 
 function changeNotes(decision) {
   const waitingCount = model.dependentCounts.get(decision.id) ?? 0;
   return decision.parts.map(part => {
-    const fromLoad = waitingCount > 0 && changedSinceLoad(decision, part) && !startsWaiting(decision, part);
-    const notes = startsWaiting(decision, part) ? [] : part.options.filter(option =>
+    const fromLoad = waitingCount > 0 && changedSinceLoad(decision, part) && !startsWaiting(decision, part) && !partKept(decision, part);
+    const notes = startsWaiting(decision, part) || partKept(decision, part) ? [] : part.options.filter(option =>
       hasPick(decision, part, option) && option.note && !ids(part.rec).includes(option.id)).map(option => option.note);
     if (fromLoad) notes.unshift(`${count(waitingCount, 'decision')} ${waitingCount === 1 ? 'is' : 'are'} asked again next round.`);
     if (!notes.length) return '';
@@ -930,22 +937,32 @@ function changeNotes(decision) {
 }
 
 const waitingText = 'asked again next round';
+const keptText = 'kept as today';
 const waitingCaption = () => `<span class="starts-caption">${waitingText}</span>`;
+const keptCaption = () => `<span class="starts-caption">${keptText}</span>`;
+const isToday = (part, option) => ids(part.today).includes(option.id);
 
 function startsWaiting(decision, part) {
-  if (decision.view !== 'signal' || part?.id !== 'starts') return false;
+  if (decision.view !== 'signal' || part?.id !== 'starts' || partKept(decision, part)) return false;
   const tool = decision.parts.find(candidate => candidate.id === 'tool');
   return Boolean(tool && pickDiffers(decision, tool));
+}
+
+function partKept(decision, part) {
+  if (decision.view !== 'signal' || !['tool', 'starts'].includes(part?.id) || decisionWaits(decision)) return false;
+  const runs = decision.parts.find(candidate => candidate.id === 'runs');
+  return Boolean(runs) && runs.today != null && valueOf(decision, runs) === runs.today;
 }
 
 function segments(decision, part, label) {
   if (!part) return '';
   const waiting = partWaits(decision, part);
+  const kept = !waiting && partKept(decision, part);
   return `<div class="segments" role="group" aria-label="${esc(label)}">${part.options.map(option => {
-    const recommended = !waiting && ids(part.rec).includes(option.id);
-    const picked = !waiting && hasPick(decision, part, option);
+    const recommended = !waiting && !kept && ids(part.rec).includes(option.id);
+    const picked = !waiting && !kept && hasPick(decision, part, option);
     const descriptionId = `option-description-${++descriptions}`;
-    const description = waiting ? waitingText : [option.desc, option.meta, recommended ? 'Recommended.' : '', part.today === option.id ? 'Today.' : ''].filter(Boolean).join(' ');
+    const description = waiting ? waitingText : kept ? keptText : [option.desc, option.meta, recommended ? 'Recommended.' : '', isToday(part, option) ? 'Today.' : ''].filter(Boolean).join(' ');
     const icon = `<span class="opt-marker" aria-hidden="true">${picked ? `<span class="option-check">${check}</span>` : recommended ? dot() : ''}</span>`;
     const attributes = ` aria-describedby="${descriptionId}"${picked && !recommended ? ' data-choice="yours"' : ''}`;
     return `${optionButton(decision, part, option, `${icon}<span class="opt-label" data-label="${esc(option.label)}"><span>${esc(option.label)}</span></span>`, attributes, picked)}<span id="${descriptionId}" hidden>${esc(description)}</span>`;
@@ -961,7 +978,7 @@ function cards(decision) {
       const label = option.link?.label;
       const more = repeated.has(option.link?.url) ? '' : link(option.link, option.meta && label?.length > 12 ? 'Open' : label);
       const footer = option.meta && more ? `<p class="card-meta card-rate"><span title="${esc(option.meta)}">${esc(option.meta)}</span>${more}</p>` : more;
-      const body = `<span class="card-head"><b>${esc(option.label)}</b><span class="card-marks">${ids(part.rec).includes(option.id) ? chip('blue', part.today === option.id ? 'Rec' : 'Recommended') : ''}${part.today === option.id ? chip('', 'Today') : ''}${mark}</span></span>
+      const body = `<span class="card-head"><b>${esc(option.label)}</b><span class="card-marks">${ids(part.rec).includes(option.id) ? chip('blue', isToday(part, option) ? 'Rec' : 'Recommended') : ''}${isToday(part, option) ? chip('', 'Today') : ''}${mark}</span></span>
         <span class="card-desc">${esc(option.desc)}</span>${option.meta && !more ? `<span class="card-meta">${esc(option.meta)}</span>` : ''}`;
       return `<div class="card${footer ? ' has-link' : ''}">${optionButton(decision, part, option, body)}${footer}</div>`;
     }).join('')}</div>${needLine(decision)}${changeNotes(decision)}</article>`;
@@ -980,7 +997,7 @@ function checks(decision) {
   const [part] = decision.parts;
   return `<article ${decisionAttrs(decision)}><div class="dec-heading">${title(decision)}<div class="decision-waiting-anchor">${fact(decision, true)}${decisionWaits(decision) ? waitingCaption() : ''}</div></div>
     <div class="check-list">${part.options.map(option => {
-      const recommended = ids(part.rec).includes(option.id) ? `<span class="check-recommendation">${dot()}recommended</span>` : '';
+      const recommended = ids(part.rec).includes(option.id) ? `<span class="check-recommendation">${dot()}recommended</span>` : isToday(part, option) ? '<span class="check-recommendation">today</span>' : '';
       return optionButton(decision, part, option, `${mark}<span class="check-label"><b>${esc(option.label)}</b>${recommended}</span><span class="check-desc">${esc(option.desc)}</span>`);
     }).join('')}</div>
     ${needLine(decision)}${changeNotes(decision)}</article>`;
@@ -1010,8 +1027,8 @@ function signalRow(decision, columns) {
   const extra = needLine(decision) + changeNotes(decision) + panel;
   const waitingPart = decision.parts.find(part => partWaits(decision, part));
   const pickers = cells.map(([part, label]) => {
-    const caption = part && part === waitingPart;
-    return `<td role="cell"${caption ? ' class="starts-waiting"' : ''}>${segments(decision, part, `${decision.title}: ${label}`)}${caption ? waitingCaption() : ''}</td>`;
+    const caption = !part ? '' : part === waitingPart ? waitingCaption() : partKept(decision, part) ? keptCaption() : '';
+    return `<td role="cell"${caption ? ' class="starts-waiting"' : ''}>${segments(decision, part, `${decision.title}: ${label}`)}${caption}</td>`;
   }).join('');
   return `<tbody role="rowgroup" ${decisionAttrs(decision)}><tr role="row"><td role="cell"><button type="button" class="signal-toggle" data-act="signal" data-key="${esc(decision.id)}" aria-expanded="${open}">${caret}<span><span class="signal-heading"><span class="signal-title">${esc(decision.title)}</span></span>${changeText(decision)}<span class="fact"><span class="signal-badges">${optionalChip(decision)}${statusChips(decision)}</span>${verdict}${esc(decision.fact)}</span></span></button>${shared ? `<div class="signal-links">${shared}</div>` : ''}</td>
     ${pickers}</tr>
@@ -1045,7 +1062,7 @@ const filters = [
 const sectionHead = (index, label, amount) => `<header class="section-head"><span class="mono" aria-hidden="true">${esc(index)}</span><h2>${esc(label)}</h2><span class="rule"></span><span class="mono">${esc(amount)}</span></header>`;
 
 const foldable = decision => decision.fold && !isNew(decision) && !unansweredParts(decision).length
-  && !decision.parts.some(part => !startsWaiting(decision, part) && pickDiffers(decision, part));
+  && !decision.parts.some(part => !startsWaiting(decision, part) && !partKept(decision, part) && pickDiffers(decision, part));
 
 function openFold(section) {
   const previous = ui.folds.get(section);
@@ -1086,9 +1103,16 @@ function renderDecisions() {
       ${section.intro ? `<p class="intro" title="${esc(section.intro)}">${esc(section.intro)}</p>` : ''}
       ${shown.length ? `<div class="flows">${decisionFlow(shown)}</div>` : ''}${summary}${expanded ? `<div class="flows">${decisionFlow(folded)}</div>` : kept.length ? `<div class="flows">${decisionFlow(kept)}</div>` : ''}</section>`;
   }).join('');
-  const opens = all && model.nextTopics ? `<section class="section opens">${sectionHead('—', 'Next round', count(model.nextTopics, 'topic'))}<ul class="open-list">${model.opens.map(entry => `<li>${lock}<b>${esc(entry.title)}</b><span class="mono">${esc(entry.hangs)}</span></li>`).join('')}${model.waiting.map(id => `<li>${lock}<b>${esc(decisionsById.get(id).title)}</b><span class="mono">${waitingText}</span></li>`).join('')}</ul></section>` : '';
-  const settled = all ? `<section id="settled" tabindex="-1"><button type="button" class="disclosure" data-act="settled" aria-expanded="${ui.settled}"><span>${caret}<b>${board.settled.length} settled without a question</b></span></button>
-    ${ui.settled ? `<dl class="settled-list">${board.settled.map(entry => `<div><dt>${esc(entry.title)}</dt><dd>${esc(entry.fact)}</dd></div>`).join('')}</dl>` : ''}</section>` : '';
+  const settledChanges = model.settledChanges.map(entry => `<li>${lock}<b>${esc(entry.title)}</b><span class="mono">${keptSettled.has(entry.id) ? keptText : 'changed as planned'}</span></li>`).join('');
+  const opens = all && model.nextTopics ? `<section class="section opens">${sectionHead('—', 'Next round', count(model.nextTopics, 'topic'))}<ul class="open-list">${model.opens.map(entry => `<li>${lock}<b>${esc(entry.title)}</b><span class="mono">${esc(entry.hangs)}</span></li>`).join('')}${model.waiting.map(id => `<li>${lock}<b>${esc(decisionsById.get(id).title)}</b><span class="mono">${waitingText}</span></li>`).join('')}${settledChanges}</ul></section>` : '';
+  const settledEntry = entry => {
+    const isKept = keptSettled.has(entry.id);
+    const toggle = entry.today ? `<button type="button" class="text-button settled-keep" data-act="keep" data-key="${esc(entry.id)}" aria-pressed="${isKept}"${frozen() ? ' disabled' : ''}>${isKept ? 'Change as planned' : 'Don’t change'}</button>` : '';
+    return `<div><dt>${esc(entry.title)}${isKept ? chip('yours', 'Kept as today') : ''}${toggle}</dt><dd>${esc(entry.fact)}</dd>${isKept ? `<dd class="settled-today">Stays: ${esc(entry.today)}</dd>` : ''}</div>`;
+  };
+  const keptCount = keptSettled.size ? ` · ${keptSettled.size} kept as today` : '';
+  const settled = all ? `<section id="settled" tabindex="-1"><button type="button" class="disclosure" data-act="settled" aria-expanded="${ui.settled}"><span>${caret}<b>${board.settled.length} settled without a question${keptCount}</b></span></button>
+    ${ui.settled ? `<dl class="settled-list">${board.settled.map(settledEntry).join('')}</dl>` : ''}</section>` : '';
   $('#filters').innerHTML = filterBar;
   $('.anchors').innerHTML = anchors.join('') + (all ? `<button type="button" data-act="settled-anchor">${dot()}Settled ${board.settled.length}</button>` : '');
   const empty = ui.filter === 'needs' ? (answersSent() ? 'Answers sent.' : 'All answered. Ready to send.') : 'Nothing here.';
@@ -2227,7 +2251,7 @@ function changePick(button, recommended) {
   if (frozen()) return;
   const decision = decisionsById.get(button.dataset.decision);
   const part = decision.parts.find(item => item.id === button.dataset.part);
-  if (partWaits(decision, part)) return;
+  if (partIdle(decision, part)) return;
   const option = button.dataset.option;
   const prior = valueOf(decision, part);
   let value;
@@ -2458,7 +2482,9 @@ async function send(delivery) {
     openDelivery();
     return;
   }
-  const payload = JSON.stringify({ round, final: !more, ...(!more ? { delivery } : {}), answers: picks, changed: model.changedDecisions, waiting: model.waiting, estimate: { seconds, minutes, cost, partial: partial || model.pipeline.timingUnmeasured } });
+  const answers = Object.fromEntries(board.decisions.map(decision => [decision.id,
+    Object.fromEntries(decision.parts.map(part => [part.id, partKept(decision, part) ? null : valueOf(decision, part)]))]));
+  const payload = JSON.stringify({ round, final: !more, ...(!more ? { delivery } : {}), answers, kept: [...keptSettled], changed: model.changedDecisions, waiting: model.waiting, estimate: { seconds, minutes, cost, partial: partial || model.pipeline.timingUnmeasured } });
   ui.posting = true;
   if (more) render();
   else {
@@ -2671,9 +2697,10 @@ function showOption(button) {
   const decision = decisionsById.get(id);
   const part = decision.parts.find(part => part.id === partId);
   const option = part.options.find(option => option.id === optionId);
-  const tags = (ids(part.rec).includes(optionId) ? chip('blue', 'Recommended') : '') + (part.today === optionId ? chip('', 'Today') : '');
+  const tags = (ids(part.rec).includes(optionId) ? chip('blue', 'Recommended') : '') + (isToday(part, option) ? chip('', 'Today') : '');
   const more = repeatedOptionUrls(decision).has(option.link?.url) ? '' : link(option.link, undefined, true);
   optionPanel.innerHTML = partWaits(decision, part) ? `<p class="option-waiting">${waitingText}</p>`
+    : partKept(decision, part) ? `<p class="option-waiting">${keptText}</p>`
     : `${tags ? `<div class="dec-title">${tags}</div>` : ''}<p>${esc(option.desc)}</p>${option.meta ? `<p class="option-meta">${esc(option.meta)}</p>` : ''}${more}`;
   optionOrigin = button;
   optionPanel.hidden = false;
@@ -2881,6 +2908,14 @@ $('#board').addEventListener('click', event => {
     }
     case 'signal': ui.signals.has(key) ? ui.signals.delete(key) : ui.signals.add(key); render(); break;
     case 'settled': ui.settled = !ui.settled; render(); break;
+    case 'keep':
+      if (!frozen()) {
+        beforeReset = null;
+        if (keptSettled.has(key)) keptSettled.delete(key);
+        else keptSettled.add(key);
+        render();
+      }
+      break;
     case 'settled-anchor':
       pinnedAnchor = { act, key };
       updateSectionAnchor();
@@ -2903,8 +2938,10 @@ $('#board').addEventListener('click', event => {
     case 'jump': jumpToDecision(key, pipelineJumpPick(button)); break;
     case 'reset':
       if (!frozen()) {
-        const prior = picks;
-        picks = beforeReset ?? structuredClone(firstPicks);
+        const prior = { picks, kept: keptSettled };
+        const next = beforeReset ?? { picks: structuredClone(firstPicks), kept: new Set(firstKept) };
+        picks = next.picks;
+        keptSettled = next.kept;
         beforeReset = beforeReset ? null : prior;
         ui.send = '';
         render();

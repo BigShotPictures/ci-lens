@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "0.3.1",
+  "kind": "graph",
+  "title": "PR evidence moves into artifacts",
+  "summary": "The PR skill now publishes demos, comparisons, and verification reports as GitHub PR artifacts, then links the verified reports from the PR body.",
+  "lenses": ["architecture"],
+  "provenance": {
+    "repo": { "owner": "BigShotPictures", "name": "ci-lens" },
+    "base": { "sha": "1111111111111111111111111111111111111111" },
+    "head": { "sha": "2222222222222222222222222222222222222222" },
+    "pullRequest": { "number": 42 }
+  },
+  "lanes": [
+    { "id": "area", "label": "Area", "order": 0 },
+    { "id": "feature", "label": "Feature", "order": 1 },
+    { "id": "action", "label": "Action", "subtitle": "what a person does", "order": 2 }
+  ],
+  "nodes": [
+    {
+      "id": "agent-workflow",
+      "label": "Agent workflow",
+      "kind": "app",
+      "delta": "unchanged",
+      "lane": "area"
+    },
+    {
+      "id": "pr-writing",
+      "label": "PR writing",
+      "kind": "module",
+      "delta": "unchanged",
+      "lane": "feature"
+    },
+    {
+      "id": "evidence-publishing",
+      "label": "Evidence publishing",
+      "kind": "module",
+      "delta": "unchanged",
+      "lane": "feature"
+    },
+    {
+      "id": "write-pr-body",
+      "label": "Writing a PR body",
+      "kind": "ui",
+      "delta": "modified",
+      "lane": "action",
+      "subtitle": "artifact links",
+      "summary": "The PR body links each verified artifact report instead of relying on inline images or local files.",
+      "files": [
+        {
+          "path": ".agents/skills/pr/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "publish-evidence",
+      "label": "Publishing evidence",
+      "kind": "job",
+      "delta": "added",
+      "lane": "action",
+      "subtitle": "artifacts per head",
+      "summary": "Demos, comparisons, and verification reports are published for the tested head commit and checked before linking.",
+      "files": [
+        {
+          "path": ".agents/skills/pr/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "render-impact-map",
+      "label": "Rendering impact map",
+      "kind": "job",
+      "delta": "added",
+      "lane": "action",
+      "subtitle": "static dark SVG",
+      "summary": "The PR Lens helper validates the graph and renders the static architecture image attached to the body.",
+      "files": [
+        {
+          "path": ".agents/skills/pr/scripts/pr-lens.mjs"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "workflow-to-writing",
+      "from": "agent-workflow",
+      "to": "pr-writing",
+      "kind": "other",
+      "delta": "unchanged"
+    },
+    {
+      "id": "workflow-to-publishing",
+      "from": "agent-workflow",
+      "to": "evidence-publishing",
+      "kind": "other",
+      "delta": "unchanged"
+    },
+    {
+      "id": "writing-to-body",
+      "from": "pr-writing",
+      "to": "write-pr-body",
+      "kind": "other",
+      "delta": "modified",
+      "emphasis": "hero"
+    },
+    {
+      "id": "publishing-to-evidence",
+      "from": "evidence-publishing",
+      "to": "publish-evidence",
+      "kind": "other",
+      "delta": "added"
+    },
+    {
+      "id": "publishing-to-impact",
+      "from": "evidence-publishing",
+      "to": "render-impact-map",
+      "kind": "other",
+      "delta": "added"
+    }
+  ],
+  "flows": [],
+  "stats": { "filesChanged": 6, "additions": 521, "deletions": 0 },
+  "views": [
+    {
+      "id": "overview",
+      "title": "Where the PR lands",
+      "lens": "architecture",
+      "defaultOpen": true,
+      "scope": { "kind": "all" }
+    }
+  ]
+}

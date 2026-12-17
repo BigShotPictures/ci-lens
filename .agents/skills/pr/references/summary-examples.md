@@ -80,7 +80,7 @@ The PR skill publishes each evidence report as a GitHub PR artifact for the test
 
 ## Impact
 
-![Writing PR bodies, publishing evidence, and rendering impact maps now use artifacts](still-dark.svg)
+![Writing PR bodies, publishing evidence, and rendering impact maps now use artifacts](https://github.com/user-attachments/assets/example-impact-map)
 
 **Risk:** An upload can fail or attach to the wrong commit. The skill checks the artifact commit and content before linking it, and leaves unverified gaps explicit when publication is blocked.
 

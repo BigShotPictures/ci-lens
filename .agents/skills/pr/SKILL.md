@@ -66,7 +66,7 @@ Write `<scratch>/body.md` in the repo's domain language (`GLOSSARY.md` when it e
 
 ## Impact
 
-![<one line: which Actions change>](still-dark.svg)
+![<one line: which Actions change>](<canonical impact image URL>)
 
 **Risk:** <what could go wrong, who would be affected, and how to tell>
 

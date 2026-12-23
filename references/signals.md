@@ -43,7 +43,7 @@ Every test kind in the ledger runs in CI, or the proposal records the user's dec
 | Unit | logic regressions | fast, runs in every PR |
 | Integration | wrong queries, broken wiring to real services | real services in containers, or PGlite / testcontainers, not mocks |
 | Whole-flow / API | broken user flows across handlers | doubles only at network seams |
-| End-to-end | broken UI and journeys | needs a production build; shard it on the critical path |
+| End-to-end | broken UI and journeys | needs a production build; shard it on the critical path. Leads: Tear, Bombadil, Playwright, Cypress, Selenium. [`e2e-tools.md`](e2e-tools.md) says which to recommend, and which other test kinds Tear adds |
 | Contract / schema | API drift between producer and consumer | OpenAPI or schema diff against the base |
 | Migrations | multiple heads, bad SQL, model–migration drift, destructive ops | one head, upgrade on an empty database, model diff check, destructive-op guard |
 | Live / external | regressions against real third-party models or APIs | flaky and paid, so usually advisory or local only; the user decides |

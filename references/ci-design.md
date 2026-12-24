@@ -7,7 +7,7 @@ The rules every proposed CI follows. The grill settles the choices that differ p
 The proposal describes one finished state, built when the user says so. It has no phases.
 
 - A new check is strict and blocks from its first run. The change that adds it fixes everything it finds. A leaked key in the git history is fixed by revoking it, never by rewriting history: the secret scan reads new commits.
-- A replacement takes over in one change. The old tool, its config, and its job leave in that change.
+- A replacement takes over in one change. The old tool, its config, and its job leave in that change, except for a part that something else still uses.
 - Do not propose, offer, or mention a baseline or ratchet file, a gate on changed paths first, a trial or report-only period, or an old tool that runs next to the new one for a while.
 
 ## One atomic command per gate

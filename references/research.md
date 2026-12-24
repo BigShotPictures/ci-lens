@@ -21,7 +21,7 @@ If a path's scope is unclear (vendored code, a legacy folder), put it to the use
 
 ## Prompt
 
-Fill `{TOOLCHAIN}`, `{REPO}`, and `{PATHS}` with the toolchain name, the absolute path of the repo, and every package or path in its slice. In place of `{SIGNALS}`, write `Read this file first: <absolute path of signals.md>` when the subagent can read files outside the repo. Otherwise paste the full text of `signals.md`. A subagent starts with no context.
+Fill `{TOOLCHAIN}`, `{REPO}`, and `{PATHS}` with the toolchain name, the absolute path of the repo, and every package or path in its slice. In place of `{SIGNALS}`, write `Read this file first: <absolute path of signals.md>` when the subagent can read files outside the repo. Otherwise paste the full text of `signals.md`. When the repo has a browser UI, fill `{BROWSER TOOLS}` the same way with [`e2e-tools.md`](e2e-tools.md). Otherwise write "none: the repo has no browser UI". A subagent starts with no context.
 
 ```
 You are the CI signal researcher for the toolchain: {TOOLCHAIN}
@@ -30,6 +30,9 @@ The repo is at {REPO}. Write scratch files only in the system temp directory, ne
 
 Signal catalog:
 {SIGNALS}
+
+Browser test tools:
+{BROWSER TOOLS}
 
 Do both halves:
 
@@ -56,6 +59,10 @@ Do both halves:
    SvelteKit), `astro check` (Astro), `vue-tsc` (Vue, Nuxt). Report any other framework
    doctor or check command you find.
 
+   Browser test tools: when that file is given, research Tear and Bombadil as replacements for
+   or additions to the scripted suite the repo has, as the file says. Check its facts and
+   limits against the current docs, and report each one that changed.
+
    If you cannot search the web, say so first. Then list the catalog leads and the tools you
    find in the repo, each marked "not researched online", so the orchestrator researches them.
 
@@ -75,6 +82,10 @@ Do both halves:
    - If a count needs an install, or a build that writes files, write "not measured" and name
      the command that would measure it.
    - Never estimate a count.
+   - When the browser test tools file is given, go through its "What Tear opens" table. For
+     each row, list the code in your slice that it can test, by file:line, or write "none".
+     List each journey of the scripted suite by file:line, with the row of "Replacing the
+     scripted suite" that it falls under.
 
 Every signal you propose names the defect class it catches. Do not edit files. Do not run
 formatters or anything else that changes the tree. Cheap read-only runs of installed tools to

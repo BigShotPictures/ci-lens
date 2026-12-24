@@ -49,8 +49,8 @@
           "rec": "all",
           "today": "all",
           "options": [
-            {"id":"all","label":"all jobs","desc":"Runs every job in the PR lane, regardless of which files change.","effect":{"nodes":{"plan":{"lane":"off"}},"edges":[["trigger","static"],["trigger","deps"],["trigger","migrations"],["trigger","api"],["trigger","webtest"],["trigger","webbuild"],["trigger","e2e"],["trigger","sast"],["trigger","perf"],["static","gates"],["deps","gates"],["migrations","gates"],["api","gates"],["webtest","gates"],["webbuild","gates"],["e2e","gates"],["sast","gates"],["perf","gates"],["gates","rules"],["rules","merge"]]}},
-            {"id":"affected","label":"affected jobs","desc":"Runs only jobs the plan selects and fails the gate if planning fails.","effect":{"nodes":{"plan":{"lane":"pr"}},"edges":[["trigger","plan"],["plan","static"],["plan","deps"],["plan","migrations"],["plan","api"],["plan","webtest"],["plan","webbuild"],["plan","e2e"],["plan","sast"],["plan","perf"],["static","gates"],["deps","gates"],["migrations","gates"],["api","gates"],["webtest","gates"],["webbuild","gates"],["e2e","gates"],["sast","gates"],["perf","gates"],["gates","rules"],["rules","merge"]]}}
+            {"id":"all","label":"all jobs","desc":"Runs every job in the PR lane, regardless of which files change.","effect":{"nodes":{"plan":{"lane":"off"}},"edges":[["trigger","static"],["trigger","deps"],["trigger","migrations"],["trigger","api"],["trigger","webtest"],["trigger","webbuild"],["trigger","e2e"],["trigger","explore"],["trigger","sast"],["trigger","perf"],["static","gates"],["deps","gates"],["migrations","gates"],["api","gates"],["webtest","gates"],["webbuild","gates"],["e2e","gates"],["explore","gates"],["sast","gates"],["perf","gates"],["gates","rules"],["rules","merge"]]}},
+            {"id":"affected","label":"affected jobs","desc":"Runs only jobs the plan selects and fails the gate if planning fails.","effect":{"nodes":{"plan":{"lane":"pr"}},"edges":[["trigger","plan"],["plan","static"],["plan","deps"],["plan","migrations"],["plan","api"],["plan","webtest"],["plan","webbuild"],["plan","e2e"],["plan","explore"],["plan","sast"],["plan","perf"],["static","gates"],["deps","gates"],["migrations","gates"],["api","gates"],["webtest","gates"],["webbuild","gates"],["e2e","gates"],["explore","gates"],["sast","gates"],["perf","gates"],["gates","rules"],["rules","merge"]]}}
           ]
         }
       ]
@@ -138,6 +138,27 @@
       ]
     },
     {
+      "id": "e2e-tool",
+      "nodes": ["explore"],
+      "section": "tests",
+      "title": "What tests the browser UI?",
+      "short": "Browser test tool",
+      "fact": "Playwright runs 12 written journeys and nothing else · web/e2e",
+      "view": "cards",
+      "parts": [
+        {
+          "id": "pick",
+          "rec": "tear",
+          "today": "playwright",
+          "options": [
+            {"id":"tear","label":"Tear","desc":"Replaces Playwright: the 12 journeys move to Tear, which also tries other orders and tests code outside the browser.","link":{"label":"Tear · GitHub","url":"https://github.com/anomalyco/tear"},"effect":{"nodes":{"e2e":{"change":"changed"},"explore":{"lane":"off"}}}},
+            {"id":"bombadil","label":"Playwright + Bombadil","desc":"Keeps the 12 journeys and adds a tool that explores the running site by itself and reports errors.","link":{"label":"Bombadil · GitHub","url":"https://github.com/antithesishq/bombadil"},"note":"It has no fixed seed, so it fits a nightly run, not a merge gate. It tests the UI only.","effect":{"nodes":{"explore":{"lane":"other"}}}},
+            {"id":"playwright","label":"Playwright","desc":"Keeps the 12 written journeys: a failure in any other order of steps goes unnoticed.","link":{"label":"Playwright docs","url":"https://playwright.dev/docs/intro"}}
+          ]
+        }
+      ]
+    },
+    {
       "id": "e2e-tier",
       "nodes": ["e2e"],
       "section": "tests",
@@ -152,8 +173,8 @@
           "rec": "pr",
           "today": "pr",
           "options": [
-            {"id":"pr","label":"PR","desc":"Blocks the merge when a browser test fails.","note":"The browser suite has not been timed.","effect":{"nodes":{"e2e":{"lane":"pr","does":"Playwright · every PR"}}}},
-            {"id":"nightly","label":"nightly","desc":"Runs the browser suite overnight without blocking the merge.","note":"The suite has not been timed. Broken checkout could ship before the nightly run.","effect":{"nodes":{"e2e":{"lane":"other","does":"Playwright · nightly"}}}}
+            {"id":"pr","label":"PR","desc":"Blocks the merge when a browser test fails.","note":"The browser tests have not been timed.","effect":{"nodes":{"e2e":{"lane":"pr","does":"browser tests · every PR"}}}},
+            {"id":"nightly","label":"nightly","desc":"Runs the browser tests overnight without blocking the merge.","note":"The tests have not been timed. Broken checkout could ship before the nightly run.","effect":{"nodes":{"e2e":{"lane":"other","does":"browser tests · nightly"}}}}
           ]
         }
       ]
@@ -166,6 +187,8 @@
     {"title":"Security, migrations and page speed","hangs":"PR scope determines which checks run on a pull request."},
     {"title":"Coverage and Node versions","hangs":"The test tiers determine which jobs need them."},
     {"title":"Runners and timing","hangs":"PR scope and test tiers set the runner estimates."},
+    {"title":"Tear's component, model and property tests","hangs":"Tear is the browser test tool.","when":{"decision":"e2e-tool","part":"pick","option":"tear"}},
+    {"title":"Where Bombadil runs","hangs":"Bombadil is the browser test tool.","when":{"decision":"e2e-tool","part":"pick","option":"bombadil"}},
     {"title":"Nightly E2E failure policy","hangs":"End-to-end tests run nightly instead of on PRs.","when":{"decision":"e2e-tier","part":"pick","option":"nightly"}}
   ],
   "settled": [
@@ -193,7 +216,8 @@
       { "id": "api", "col": "jobs", "change": "changed", "name": "api-tests", "does": "Pytest + API smoke · every PR", "seconds": 63 },
       { "id": "webtest", "col": "jobs", "change": "new", "name": "web-test", "does": "Vitest + web smoke · every PR", "seconds": 102, "perMinute": 2 },
       { "id": "webbuild", "col": "jobs", "change": "new", "name": "web-build", "does": "tsc · next build", "seconds": 60 },
-      { "id": "e2e", "col": "jobs", "name": "e2e", "does": "Playwright · every PR", "seconds": null },
+      { "id": "e2e", "col": "jobs", "name": "e2e", "does": "browser tests · every PR", "seconds": null },
+      { "id": "explore", "col": "jobs", "change": "new", "lane": "off", "name": "explore", "does": "Bombadil · nightly", "seconds": null },
       { "id": "sast", "col": "jobs", "change": "new", "name": "sast", "does": "source scan · every PR", "seconds": 45 },
       { "id": "perf", "col": "jobs", "change": "new", "lane": "other", "name": "page-speed", "does": "page speed budget · nightly", "seconds": 140 },
       { "id": "gates", "col": "gate", "kind": "gate", "change": "changed", "name": "gates", "does": "main only from dev · all pass" },
@@ -201,8 +225,8 @@
       { "id": "merge", "col": "merge", "change": "changed", "name": "merge", "does": "dev → staging, main → prod" }
     ],
     "edges": [
-      ["trigger", "static"], ["trigger", "deps"], ["trigger", "migrations"], ["trigger", "api"], ["trigger", "webtest"], ["trigger", "webbuild"], ["trigger", "e2e"], ["trigger", "sast"], ["trigger", "perf"],
-      ["static", "gates"], ["deps", "gates"], ["migrations", "gates"], ["api", "gates"], ["webtest", "gates"], ["webbuild", "gates"], ["e2e", "gates"], ["sast", "gates"], ["perf", "gates"],
+      ["trigger", "static"], ["trigger", "deps"], ["trigger", "migrations"], ["trigger", "api"], ["trigger", "webtest"], ["trigger", "webbuild"], ["trigger", "e2e"], ["trigger", "explore"], ["trigger", "sast"], ["trigger", "perf"],
+      ["static", "gates"], ["deps", "gates"], ["migrations", "gates"], ["api", "gates"], ["webtest", "gates"], ["webbuild", "gates"], ["e2e", "gates"], ["explore", "gates"], ["sast", "gates"], ["perf", "gates"],
       ["gates", "rules"], ["rules", "merge"]
     ]
   }

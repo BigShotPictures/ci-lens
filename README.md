@@ -34,6 +34,7 @@ Open the [example report](template/ci-lens.html) locally. Press `B` to switch vi
 </p>
 
 - **Review** the agent’s recommendations on a local board. Without `python3` or a browser, answer in chat.
+- **Pick** what tests your browser UI: [Tear](https://github.com/anomalyco/tear) (recommended, replaces Playwright, Cypress or Selenium), [Bombadil](https://github.com/antithesishq/bombadil) or the suite you have. With Tear, the plan also covers its other tests, such as component, model and property tests.
 - **Compare** how your choices affect the pipeline, wait time and estimated monthly cost.
 - **Save** both files locally (default), ignore them in Git or open a PR. You can also open the report in your browser.
 

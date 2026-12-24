@@ -18,7 +18,7 @@ Ask it in round 1, as a `cards` decision: "What tests the browser UI?" Where the
 Recommend Tear for three reasons, and put the one that fits the repo in the option's `desc`:
 
 - **It covers more than the browser.** One tool gives the test kinds in the table below.
-- **It can block a merge.** With a fixed seed and a fixed number of runs, Tear makes the same choices each time. Where it also controls the clock and the network, the same commit gives the same result. Where it does not, a test blocks a merge only after it has shown that it repeats: see "As a gate". Bombadil has no seed option and stops on a time limit, so two runs of one commit can differ.
+- **It can block a merge.** With a fixed seed and a fixed number of runs, Tear makes the same choices each time. Bombadil has no seed option and stops on a time limit, so two runs of one commit can differ.
 - **A failure is read in the log.** The replay token is one line of text. Bombadil replays from a trace file, which the No artifacts rule in [`ci-design.md`](ci-design.md) does not upload, and its docs do not guarantee that the replay succeeds.
 
 Recommend Bombadil instead only when no row of the table below has a target in the repo.
@@ -30,7 +30,7 @@ The board shows a `note` only for a pick against the recommendation, so put a li
 
 ## Replacing the scripted suite
 
-When the user picks Tear, the proposal has no scripted suite. Each journey of the old suite goes to one of these:
+When the user picks Tear, it takes over in one change: the change that adds the Tear tests removes the scripted journeys. Each journey of the old suite goes to one of these:
 
 | The journey | Becomes |
 |---|---|
@@ -38,17 +38,15 @@ When the user picks Tear, the proposal has no scripted suite. Each journey of th
 | A page that a server renders (Next.js, Django, Rails), a page with a service worker, or a run in Firefox or WebKit | A model test whose host starts the production build and drives a real browser. |
 | One component with no server | A component test |
 
-In the second case, Tear controls the actions and their order, but not the clock or the network of the page. The same commit can then pass once and fail once, and a failure that hangs on timing can fail to replay. A scripted suite has the same weakness. Say so in the proposal, hold these journeys to the repeat rule in "As a gate", and cover the races with component tests.
+In the second case, Tear controls the actions and their order, but not the clock or the network of the page. A failure that hangs on timing may not replay: say so in one line of the proposal. Component tests cover those races.
 
 The host drives the browser through the `playwright-core` library, which Tear's own browser package uses too. That is a browser driver, not a second suite.
 
-**Remove only what the journeys used.** The specs of the journeys and their job steps go away. The test runner, its config, and its package go away only when nothing else in the repo uses them: a Playwright setup can also run API request tests, component tests, or visual checks. Those are not browser journeys. They keep their runner, their config, and the place where they run today. Name each one in the proposal by `file:line`, or say that the ledger found none.
+**Remove what the journeys used, and nothing else.** The specs, the config, and the package of the old runner go away. When other tests use that runner too (API request tests, component tests, visual checks), they keep it. Name those tests in the proposal by `file:line`.
 
 The proposal states these as outcomes:
 
-- Every journey of the old suite has a Tear test, listed by the old `file:line`.
-- A scripted journey goes away only when its Tear test has caught a planted defect and meets the repeat rule. Until then the scripted journey still runs, and still blocks where it blocks today.
-- Every other test that uses the old runner still runs.
+- Every journey of the old suite has a Tear test, listed by the old `file:line`, and no scripted journey remains.
 - The job keeps its name, so `gates` does not change. The page shows it as changed.
 
 ## What Tear opens
@@ -70,7 +68,6 @@ Plain create, read, update, and delete with no rule across calls is not a target
 
 - **One `signal` row for each kind with a target**, with `round: 2`, `verdict: "missing"`, and `needs` set to this question and to the decision about where the browser tests run. The `fact` names the target by `file:line`. The recommended answer adds the kind. `today` is "skip". Use the kind's defect as `catches`. The journeys have no row: the user accepted them with Tear.
 - **One `settled` entry for the kinds with no target**, with the ledger fact that rules them out.
-- **One `settled` entry for the repeat rule**, when a journey is on a page whose clock and network Tear does not control.
 - **Recommend the pull request** for a kind that needs only the repo's own code. Recommend a schedule for a kind that needs a simulator, or when its measured time does not fit the time target.
 - **Group the kinds that `tear test` runs into the browser test job.** Property tests stay in the job of their test runner.
 - **A "PR" option says that it blocks the merge only when its job runs on pull requests.** Put the decision that places that job in `needs`: the browser tests for the `tear test` kinds, the unit tests for property tests. When the answer took the job off pull requests, the "PR" option runs the kind in a job of its own: add that job as a node, and say so in the `desc`.
@@ -84,8 +81,4 @@ These rules hold for the journeys and for each kind the user accepts. State them
 
 - The seed is fixed. The property test runner does not fix it by default: `PBT_SEED` does.
 - The run count is fixed. A time limit makes the result depend on the speed of the runner.
-- **The repeat rule.** A test whose host does not control the clock and the network blocks a merge only after 20 runs in a row on one commit, on the CI runner, gave the same result. Until then it runs on a schedule and reports. A test that later gives two results on one commit leaves the gate until it is fixed. A retry is not a fix: it hides the difference.
 - A test of message or task order runs with a schedule that explores orders. Without one, `tear test` uses the default order only.
-- A run that executes no trial fails.
-- Each kind has been seen to catch a planted defect.
-- A failure that was fixed stays as a pinned test. For TypeScript model, component, and system tests, `tear pin` and `tear export --pins` make one.

@@ -52,7 +52,7 @@ python3 scripts/board.py "$demo/ci-board.example-2.json" --no-open
 
 1. Set **PR scope** to **affected jobs**. Find the new `plan` job in **Pipeline**.
 2. Select **Send and next round**. Round two uses preset answers.
-3. Under **Decisions → Needs you**, choose who can bypass the ruleset. Send and close the tab, even if it asks you to wait.
+3. Under **Decisions → Needs you**, choose who can bypass the ruleset. Select **Write the report**, choose any option and close the tab.
 
 The demo saves answers in the temporary directory. It doesn’t generate a report.
 

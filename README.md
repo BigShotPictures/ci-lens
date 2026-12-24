@@ -23,7 +23,7 @@ In the repo you want to audit, run **`/ci-lens`** in Claude Code or **`$ci-lens`
   <img src="./assets/readme/proposal-flip.gif" width="100%" alt="Storefront example: a failing gate allows merges today. The proposed ruleset blocks them.">
 </p>
 
-In this example, running tests and builds in parallel cuts the estimated wait from **171s to 102s** but uses **11 runner minutes instead of 9** per PR.
+In this example, running tests and builds in parallel cuts the timed part of the wait from **171s to 102s** and takes **at least 11 runner minutes instead of 9** per PR. The new Tear tests aren't timed yet, so the report shows minimums and claims no overall speedup.
 
 Open the [example report](template/ci-lens.html) locally. Press `B` to switch views or `W` for a walkthrough.
 
@@ -52,7 +52,7 @@ python3 scripts/board.py "$demo/ci-board.example-2.json" --no-open
 
 1. Set **PR scope** to **affected jobs**. Find the new `plan` job in **Pipeline**.
 2. Select **Send and next round**. Round two uses preset answers.
-3. Under **Decisions → Needs you**, choose who can bypass the ruleset. Send and close the tab, even if it asks you to wait.
+3. Under **Decisions → Needs you**, choose who can bypass the ruleset. Select **Write the report**, choose any option and close the tab.
 
 The demo saves answers in the temporary directory. It doesn’t generate a report.
 

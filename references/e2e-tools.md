@@ -18,7 +18,7 @@ Ask it in round 1, as a `cards` decision: "What tests the browser UI?" Where the
 Recommend Tear for three reasons, and put the one that fits the repo in the option's `desc`:
 
 - **It covers more than the browser.** One tool gives the test kinds in the table below.
-- **It can block a merge.** With a fixed seed and a fixed number of runs, the same commit gives the same result. Bombadil has no seed option and stops on a time limit, so two runs of one commit can differ.
+- **It can block a merge.** With a fixed seed and a fixed number of runs, Tear makes the same choices each time. Bombadil has no seed option and stops on a time limit, so two runs of one commit can differ.
 - **A failure is read in the log.** The replay token is one line of text. Bombadil replays from a trace file, which the No artifacts rule in [`ci-design.md`](ci-design.md) does not upload, and its docs do not guarantee that the replay succeeds.
 
 Recommend Bombadil instead only when no row of the table below has a target in the repo.
@@ -30,7 +30,7 @@ The board shows a `note` only for a pick against the recommendation, so put a li
 
 ## Replacing the scripted suite
 
-When the user picks Tear, the proposal has no scripted suite. Each journey of the old suite goes to one of these:
+When the user picks Tear, it takes over in one change: the change that adds the Tear tests removes the scripted journeys. Each journey of the old suite goes to one of these:
 
 | The journey | Becomes |
 |---|---|
@@ -38,14 +38,15 @@ When the user picks Tear, the proposal has no scripted suite. Each journey of th
 | A page that a server renders (Next.js, Django, Rails), a page with a service worker, or a run in Firefox or WebKit | A model test whose host starts the production build and drives a real browser. |
 | One component with no server | A component test |
 
-In the second case, Tear controls the actions and their order, but not the clock or the network of the page. A failure that hangs on timing can then fail to replay. Say so in the proposal, and cover those races with component tests.
+In the second case, Tear controls the actions and their order, but not the clock or the network of the page. A failure that hangs on timing may not replay: say so in one line of the proposal. Component tests cover those races.
 
-The host drives the browser through the `playwright-core` library, which Tear's own browser package uses too. That is a browser driver, not a second suite: the Playwright test runner, its config, its specs, and its job go away.
+The host drives the browser through the `playwright-core` library, which Tear's own browser package uses too. That is a browser driver, not a second suite.
+
+**Remove what the journeys used, and nothing else.** The specs, the config, and the package of the old runner go away. When other tests use that runner too (API request tests, component tests, visual checks), they keep it. Name those tests in the proposal by `file:line`.
 
 The proposal states these as outcomes:
 
-- Every journey of the old suite has a Tear test, listed by the old `file:line`.
-- The scripted suite goes away only when each of those tests has caught a planted defect. Until then it still runs.
+- Every journey of the old suite has a Tear test, listed by the old `file:line`, and no scripted journey remains.
 - The job keeps its name, so `gates` does not change. The page shows it as changed.
 
 ## What Tear opens
@@ -69,6 +70,8 @@ Plain create, read, update, and delete with no rule across calls is not a target
 - **One `settled` entry for the kinds with no target**, with the ledger fact that rules them out.
 - **Recommend the pull request** for a kind that needs only the repo's own code. Recommend a schedule for a kind that needs a simulator, or when its measured time does not fit the time target.
 - **Group the kinds that `tear test` runs into the browser test job.** Property tests stay in the job of their test runner.
+- **A "PR" option says that it blocks the merge only when its job runs on pull requests.** Put the decision that places that job in `needs`: the browser tests for the `tear test` kinds, the unit tests for property tests. When the answer took the job off pull requests, the "PR" option runs the kind in a job of its own: add that job as a node, and say so in the `desc`.
+- **A "nightly" option changes the pipeline.** Put one node for the nightly Tear job in `pipeline` with lane `off`. The "nightly" option of every kind sets its lane to `other`, and no other option sets it.
 
 When the user picks Bombadil, round 2 has one row: where it runs. Give it its own job. Recommend a schedule, and say in the `note` of the "PR" option that a pull request can fail on a page it did not change.
 
@@ -79,6 +82,3 @@ These rules hold for the journeys and for each kind the user accepts. State them
 - The seed is fixed. The property test runner does not fix it by default: `PBT_SEED` does.
 - The run count is fixed. A time limit makes the result depend on the speed of the runner.
 - A test of message or task order runs with a schedule that explores orders. Without one, `tear test` uses the default order only.
-- A run that executes no trial fails.
-- Each kind has been seen to catch a planted defect.
-- A failure that was fixed stays as a pinned test. For TypeScript model, component, and system tests, `tear pin` and `tear export --pins` make one.

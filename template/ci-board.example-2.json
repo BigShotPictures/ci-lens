@@ -415,14 +415,6 @@
             {"id":"main","label":"main","desc":"Reports failures after the change merges."},
             {"id":"keep","label":"as today","desc":"Keeps actionlint as it runs today, installed with curl | bash and with its 3 findings."}
           ]
-        },
-        {
-          "id": "starts",
-          "rec": "fix",
-          "options": [
-            {"id":"fix","label":"fix 3","desc":"The 3 findings today are fixed in the same change that adds the gate."},
-            {"id":"baseline","label":"baseline 3","desc":"Records the 3 current findings so only new ones fail the gate."}
-          ]
         }
       ]
     },
@@ -444,17 +436,9 @@
           "rec": "pr",
           "today": "skip",
           "options": [
-            {"id":"pr","label":"PR","desc":"Scans every pull request and blocks the merge on a new secret."},
+            {"id":"pr","label":"PR","desc":"Scans every pull request and blocks the merge on a secret."},
             {"id":"nightly","label":"nightly","desc":"Flags secrets overnight, after they reach main."},
             {"id":"skip","label":"skip","desc":"Adds no secret scan: a committed key reaches main unnoticed."}
-          ]
-        },
-        {
-          "id": "starts",
-          "rec": "baseline",
-          "options": [
-            {"id":"baseline","label":"allow 2","desc":"Ignores two revoked test keys but blocks new secrets."},
-            {"id":"fix","label":"fix all","desc":"Rewrites history to remove both revoked keys before the gate goes live."}
           ]
         }
       ]
@@ -486,17 +470,9 @@
           "rec": "pr",
           "today": "skip",
           "options": [
-            {"id":"pr","label":"PR","desc":"Scans every pull request and blocks the merge on a new finding.","effect":{"nodes":{"sast":{"lane":"pr","does":"source scan · every PR"}}}},
+            {"id":"pr","label":"PR","desc":"Scans every pull request and blocks the merge on any finding.","effect":{"nodes":{"sast":{"lane":"pr","does":"source scan · every PR"}}}},
             {"id":"nightly","label":"nightly","desc":"Files issues from the overnight scan instead of blocking merges.","note":"Unsafe code can ship before the scan flags it.","effect":{"nodes":{"sast":{"lane":"other","does":"source scan · nightly"}}}},
             {"id":"skip","label":"skip","desc":"Adds no source scanner: unsafe code is caught only in review.","effect":{"nodes":{"sast":{"lane":"off"}}}}
-          ]
-        },
-        {
-          "id": "starts",
-          "rec": "new",
-          "options": [
-            {"id":"new","label":"baseline 14","desc":"Records 14 existing findings so only new ones fail the gate.","link":{"label":"What is a baseline?","url":"https://semgrep.dev/docs/semgrep-ci/ci-environment-variables#semgrep_baseline_ref"}},
-            {"id":"all","label":"fix 14","desc":"Fixes all 14 findings before turning on the gate."}
           ]
         }
       ]
@@ -611,7 +587,7 @@
           "id": "starts",
           "rec": "today-scores",
           "options": [
-            {"id":"today-scores","label":"current scores","desc":"Flags a score drop from today's baseline."},
+            {"id":"today-scores","label":"current scores","desc":"Flags a page that scores lower than it does today."},
             {"id":"target","label":"Web Vitals target","desc":"Sets a fixed target that four of the five pages miss today.","link":{"label":"Core Web Vitals","url":"https://web.dev/articles/vitals"}}
           ]
         }
@@ -637,7 +613,7 @@
           "today": "skip",
           "options": [
             {"id":"pr","label":"PR","desc":"Blocks the merge when some order of clicks and replies breaks the component."},
-            {"id":"nightly","label":"nightly","desc":"Reports broken components the next morning.","note":"The time this takes off a pull request has not been measured."},
+            {"id":"nightly","label":"nightly","desc":"Reports broken components the next morning.","note":"The time this takes off a pull request has not been measured.","effect":{"nodes":{"tearnight":{"lane":"other"}}}},
             {"id":"skip","label":"skip","desc":"Adds no component test: the order of replies is left to chance."}
           ]
         }
@@ -663,7 +639,7 @@
           "today": "skip",
           "options": [
             {"id":"pr","label":"PR","desc":"Blocks the merge when a sequence of cart actions breaks a rule."},
-            {"id":"nightly","label":"nightly","desc":"Reports broken cart sequences the next morning.","note":"The time this takes off a pull request has not been measured."},
+            {"id":"nightly","label":"nightly","desc":"Reports broken cart sequences the next morning.","note":"The time this takes off a pull request has not been measured.","effect":{"nodes":{"tearnight":{"lane":"other"}}}},
             {"id":"skip","label":"skip","desc":"Adds no sequence test: cart tests keep making one change at a time."}
           ]
         }
@@ -689,7 +665,7 @@
           "today": "skip",
           "options": [
             {"id":"pr","label":"PR","desc":"Blocks the merge when a bad payment reply breaks checkout. It never calls the real service."},
-            {"id":"nightly","label":"nightly","desc":"Reports broken payment handling the next morning.","note":"The time this takes off a pull request has not been measured."},
+            {"id":"nightly","label":"nightly","desc":"Reports broken payment handling the next morning.","note":"The time this takes off a pull request has not been measured.","effect":{"nodes":{"tearnight":{"lane":"other"}}}},
             {"id":"skip","label":"skip","desc":"Adds no payment failure test: customers find those bugs first."}
           ]
         }
@@ -715,7 +691,7 @@
           "today": "skip",
           "options": [
             {"id":"pr","label":"PR","desc":"Generates prices inside the Vitest run and blocks the merge when a total is wrong."},
-            {"id":"nightly","label":"nightly","desc":"Reports wrong totals the next morning.","note":"The time this takes off a pull request has not been measured."},
+            {"id":"nightly","label":"nightly","desc":"Reports wrong totals the next morning.","note":"The time this takes off a pull request has not been measured.","effect":{"nodes":{"tearnight":{"lane":"other"}}}},
             {"id":"skip","label":"skip","desc":"Adds no generated prices: only the 9 fixed examples are checked."}
           ]
         }
@@ -867,7 +843,6 @@
     }
   ],
   "opens": [
-    {"title":"Lint rule adoption","hangs":"The selected rule set determines which findings need a fix."},
     {"title":"Nightly E2E failure policy","hangs":"End-to-end tests run nightly instead of on PRs.","when":{"decision":"e2e-tier","part":"pick","option":"nightly"}},
     {"title":"Manual deploy operators","hangs":"A manual deploy needs someone allowed to start it.","when":{"decision":"deploy-trigger","part":"pick","option":"manual"}}
   ],
@@ -877,6 +852,7 @@
     {"id":"pin-actions","title":"Actions pinned by commit SHA","fact":"ci-design.md rule: a third-party action pins a full SHA. 4 of 11 uses: lines pin a tag today.","today":"4 of 11 uses: lines keep their version tag."},
     {"id":"merge-queue","title":"No merge queue","fact":"GET /orgs/acme: private repo on the Team plan. Merge queue needs Enterprise Cloud."},
     {"id":"token","title":"Read-only token by default","fact":"ci.yml:12 sets permissions: contents: read. The ci-design.md rule keeps it."},
+    {"id":"complete","title":"New checks start with zero findings","fact":"ci-design.md rule: the change that adds a check fixes what it finds. Today: 3 in workflows, 14 in Semgrep."},
     {"id":"tear-other","title":"No other Tear test kinds","fact":"The ledger has no static site, concurrent MySQL transactions, Cloudflare code or mobile app."}
   ],
   "pipeline": {
@@ -899,6 +875,7 @@
       {"id":"webbuild","col":"jobs","change":"new","name":"web-build","does":"tsc · next build","seconds":60},
       {"id":"e2e","col":"jobs","name":"e2e","does":"browser tests · every PR","seconds":null},
       {"id":"explore","col":"jobs","change":"new","lane":"off","name":"explore","does":"Bombadil · nightly","seconds":null},
+      {"id":"tearnight","col":"jobs","change":"new","lane":"off","name":"tear-nightly","does":"Tear tests moved off PRs · nightly","seconds":null},
       {"id":"sast","col":"jobs","change":"new","name":"sast","does":"source scan · every PR","seconds":45},
       {"id":"perf","col":"jobs","change":"new","lane":"other","name":"page-speed","does":"page speed budget · nightly","seconds":140},
       {"id":"gates","col":"gate","kind":"gate","change":"changed","name":"gates","does":"main only from dev · all pass"},

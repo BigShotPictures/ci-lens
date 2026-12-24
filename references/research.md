@@ -85,7 +85,9 @@ Do both halves:
    - When the browser test tools file is given, go through its "What Tear opens" table. For
      each row, list the code in your slice that it can test, by file:line, or write "none".
      List each journey of the scripted suite by file:line, with the row of "Replacing the
-     scripted suite" that it falls under.
+     scripted suite" that it falls under. List also each test that is not a browser journey
+     and uses the same runner, config, or package (API request tests, visual checks), or
+     write "none".
 
 Every signal you propose names the defect class it catches. Do not edit files. Do not run
 formatters or anything else that changes the tree. Cheap read-only runs of installed tools to

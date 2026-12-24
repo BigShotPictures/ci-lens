@@ -667,7 +667,7 @@ function decisionLinks(decision, repeated = repeatedOptionUrls(decision)) {
   }
   return [...links.values()].map(value => link(value)).join('');
 }
-const signalParts = [['tool', 'Tool'], ['runs', 'Runs on'], ['starts', 'Starts with']];
+const signalParts = [['tool', 'Tool'], ['runs', 'Runs on'], ['starts', 'Holds to']];
 const ui = { tab: location.hash === '#pipeline' ? 'pipeline' : 'decisions', filter: 'all', folds: new Map(), signals: new Set(), settled: false, node: null, keyboardNode: false, send: '', posting: false };
 let board, picks, firstPicks, keptSettled, firstKept, decisionsById, model;
 const deliveryDialog = $('#delivery');

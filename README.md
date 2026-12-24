@@ -23,7 +23,7 @@ In the repo you want to audit, run **`/ci-lens`** in Claude Code or **`$ci-lens`
   <img src="./assets/readme/proposal-flip.gif" width="100%" alt="Storefront example: a failing gate allows merges today. The proposed ruleset blocks them.">
 </p>
 
-In this example, running tests and builds in parallel cuts the estimated wait from **171s to 102s** but uses **11 runner minutes instead of 9** per PR.
+In this example, running tests and builds in parallel cuts the timed part of the wait from **171s to 102s** and takes **at least 11 runner minutes instead of 9** per PR. The new Tear tests aren't timed yet, so the report shows minimums and claims no overall speedup.
 
 Open the [example report](template/ci-lens.html) locally. Press `B` to switch views or `W` for a walkthrough.
 
